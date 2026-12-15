@@ -1,3 +1,5 @@
+"use strict";
+
 const { readFile } = require("node:fs/promises");
 const { verify } = require("./proof.js");
 const { detectLanguage, languageNames, messagesFor } = require("./i18n.js");
