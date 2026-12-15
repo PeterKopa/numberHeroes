@@ -23,7 +23,7 @@ const NumberHeroesLanguage = (() => {
     settings: { de: "Runde einstellen", en: "Round settings" },
     gameMode: { de: "Spielmodus", en: "Game mode" },
     mode: {
-      de: { race: "Reihe für Reihe", mixed: "Gemischt", transfer: "Transfer", practice: "Wiederholung" },
+      de: { race: "Reihe für Reihe", mixed: "Gemischt", transfer: "Größere Aufgaben", practice: "Wiederholung" },
       en: { race: "One table at a time", mixed: "Mixed", transfer: "Bonus", practice: "Practice" },
     },
     modeHint: {
@@ -224,7 +224,7 @@ const NumberHeroesLanguage = (() => {
     report: {
       de: {
         title: "NumberHeroes – Mein Rennen", date: "Datum", rows: "Reihen", settings: "Einstellungen",
-        setup: (count, mixed, time, bonus) => `${count} Aufgaben pro ${mixed ? "Runde" : "Reihe"}, ${time} s, Transfer ${bonus ? "an" : "aus"}`,
+        setup: (count, mixed, time, bonus) => `${count} Aufgaben pro ${mixed ? "Runde" : "Reihe"}, ${time} s, Größere Aufgaben ${bonus ? "an" : "aus"}`,
         mixedTotals: "Gemischte Runden", raceTotals: "Einmaleins-Rennen",
         totals: n => `${n.correct} richtig, ${n.wrong} falsch, ${n.shown} offen (gezeigt), ${n.unseen} offen (nicht gezeigt)`,
         rowResults: "Ergebnisse nach Reihen",
@@ -240,7 +240,7 @@ const NumberHeroesLanguage = (() => {
         taskHeadersMixed: ["Reihe", "Rechnung", "Ergebnis", "Antwort", "Status", "Antwortzeit (ms)"],
         csvHeaders: mixed => [
           "Datum", "Spielmodus", "Gewählte Reihen", mixed ? "Aufgaben pro Runde" : "Aufgaben pro Reihe",
-          "Eingestelltes Zeitlimit (s)", "Transfer aktiviert", "Runde", "Typ", "Reihe", "Rundenstatus", "Zeitlimit (s)",
+          "Eingestelltes Zeitlimit (s)", "Größere Aufgaben aktiviert", "Runde", "Typ", "Reihe", "Rundenstatus", "Zeitlimit (s)",
           "Aktive Dauer (ms)", "Pausenanzahl", "Pausendauer (ms)", "Pausen (JSON)", "Richtig", "Falsch",
           "Offen gezeigt", "Offen nicht gezeigt", "Platz in Gruppe", "Zeit für Platzwertung (ms)", "Rechnung",
           "Erwartet", "Antwort", "Aufgabenstatus", "Antwortzeit (ms)", "Zur Wiederholung vorgeschlagen",

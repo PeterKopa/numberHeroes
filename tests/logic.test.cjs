@@ -197,6 +197,7 @@ test("Markdown, JSON and CSV keep settings, pauses, outcomes and missing values"
 
   const md = markdown(report);
   assert.match(md, /2026-03-05T12:15:00\.000Z/);
+  assert.match(md, /Größere Aufgaben aus/);
   assert.match(md, /Abgebrochen/);
   assert.match(md, /Pause nach 1500 ms aktiver Zeit: 800 ms/);
   assert.match(md, /\| 2 × 7 \| 14 \| 12 \| Falsch \| 300 \|/);
@@ -342,6 +343,7 @@ test("mixed Markdown includes a row column for each task", () => {
   const report = makeReport(date, { ...config, rows, mode: "mixed", limitSeconds: 30, transfer: true }, [first, second, transfer, practice], 33_000);
   const md = markdown(report);
   assert.match(md, /\| Reihe \| Rechnung \|/);
+  assert.match(md, /## Größere Aufgaben/);
   const taskRow = first.tasks[0];
   assert.match(md, new RegExp(`\\| ${taskRow.row}er \\| ${taskRow.left} × ${taskRow.right} \\|`));
   const bonus = transferQuestion(0);

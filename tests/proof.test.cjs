@@ -36,6 +36,7 @@ test("CSV has a checksum column and tolerates copy and download line endings", a
   round.abort(0);
   const report = makeReport("2026-03-05T12:15:00Z", config, [round], 0);
   const stamped = await seal(csv(report, { checksum: marker, instructions }));
+  assert.match(stamped.split("\r\n")[0], /^Datum,Spielmodus,Gewählte Reihen,Aufgaben pro Reihe,Eingestelltes Zeitlimit \(s\),Größere Aufgaben aktiviert,Runde,/);
   assert.match(stamped.split("\r\n")[0], /,KI-Prüfanleitung,Prüfsumme$/);
   assert.equal(await verify("\uFEFF" + stamped), "valid");
   assert.equal(await verify(stamped.replaceAll("\r\n", "\n")), "valid");
