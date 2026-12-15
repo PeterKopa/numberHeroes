@@ -4,7 +4,6 @@ const NumberHeroes = (() => {
   const ROWS = Object.freeze([2, 3, 4, 5, 6, 7, 8, 9]);
   const TRANSFERS = [[14, 6], [23, 4], [16, 5], [21, 7], [18, 3], [26, 4], [12, 8]];
   const { messagesFor } = typeof module !== "undefined" && module.exports ? require("./i18n.js") : NumberHeroesLanguage;
-  const STATUS = messagesFor("de").status;
 
   function problem(left, right) {
     return { left, right, expected: left * right };
@@ -377,7 +376,7 @@ const NumberHeroes = (() => {
   }
 
   return {
-    ROWS, STATUS, Round, makeQuestions, makeMixedRounds, transferQuestion, rankRaces,
+    ROWS, Round, makeQuestions, makeMixedRounds, transferQuestion, rankRaces,
     isTrainingRound, podiumPlaces, rankingsByRow, practiceQuestions, practiceCards, makeReport, roundName, markdown, csv,
   };
 })();
