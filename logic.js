@@ -21,7 +21,7 @@ const NumberHeroes = (() => {
 
   function makeQuestions(row, count, random = Math.random) {
     if (!ROWS.includes(row) || ![4, 5].includes(count)) {
-      throw new RangeError("Wähle eine Reihe von 2 bis 9 und 4 oder 5 Aufgaben.");
+      throw new RangeError("Expected a table from 2 to 9 and 4 or 5 questions.");
     }
     const factors = shuffle(ROWS, random).slice(0, count);
     const startsOnLeft = random() < 0.5;
@@ -33,7 +33,7 @@ const NumberHeroes = (() => {
 
   function makeMixedRounds(rows, count, random = Math.random) {
     if (rows.length < 2 || new Set(rows).size !== rows.length) {
-      throw new RangeError("Wähle mindestens zwei verschiedene Reihen.");
+      throw new RangeError("Expected at least two different tables.");
     }
     const questionsByRow = new Map(rows.map(row => [row, makeQuestions(row, count, random)]));
     const sequence = [];
