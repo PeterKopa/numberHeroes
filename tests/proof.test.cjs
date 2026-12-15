@@ -60,3 +60,28 @@ test("the terminal check prints one verdict and exits with the corresponding sta
     }
   }
 });
+
+test("the terminal check reports unreadable reports and wrong usage as errors", () => {
+  const command = path.join(__dirname, "..", "verify-report.cjs");
+  const env = { ...process.env, LC_ALL: "", LC_MESSAGES: "", LANG: "" };
+  const missing = path.join(__dirname, "missing-report.md");
+  const cases = [
+    { args: [missing], stderr: /^Could not read the report: / },
+    { args: ["one.md", "two.md"], stderr: /^Check exactly one report file or pass the report through standard input\.\n$/ },
+  ];
+  for (const { args, stderr } of cases) {
+    const result = spawnSync(process.execPath, [command, ...args], { encoding: "utf8", env });
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, stderr);
+    assert.equal(result.status, 3);
+  }
+  const german = spawnSync(process.execPath, [command, missing], { encoding: "utf8", env: { ...env, LC_ALL: "de_DE.UTF-8" } });
+  assert.equal(german.stdout, "");
+  assert.match(german.stderr, /^Bericht konnte nicht gelesen werden: /);
+  assert.equal(german.status, 3);
+  // A readable file without a checksum still yields a verdict on stdout.
+  const readable = spawnSync(process.execPath, [command, path.join(__dirname, "..", "README.md")], { encoding: "utf8", env });
+  assert.equal(readable.stdout, "unchecked\n");
+  assert.equal(readable.stderr, "");
+  assert.equal(readable.status, 2);
+});

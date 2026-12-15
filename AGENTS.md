@@ -18,7 +18,7 @@ mise exec node@latest -- node verify-report.cjs report.md   # or from stdin
 mise exec jactionlint@latest -- jactionlint .github/workflows/test.yml
 ```
 
-`verify-report.cjs` exits with 0 (`stimmt überein` / `matches`), 1 (`Abweichung` / `mismatch`) or 2 (`ungeprüft` / `unchecked`).
+`verify-report.cjs` exits with 0 (`stimmt überein` / `matches`), 1 (`Abweichung` / `mismatch`) or 2 (`ungeprüft` / `unchecked`). An unreadable report or more than one path is an error, not a verdict: the reason goes to `stderr` and the exit code is 3.
 
 ## Conventions
 

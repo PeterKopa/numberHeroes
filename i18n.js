@@ -273,6 +273,14 @@ const NumberHeroesLanguage = (() => {
         yes: "yes", no: "no", race: "Race", instructions: "AI verification instructions", checksum: "Checksum",
       },
     },
+    reportUsage: {
+      de: "Prüfe genau eine Berichtsdatei oder übergib den Bericht über die Standardeingabe.",
+      en: "Check exactly one report file or pass the report through standard input.",
+    },
+    reportUnreadable: {
+      de: reason => `Bericht konnte nicht gelesen werden: ${reason}`,
+      en: reason => `Could not read the report: ${reason}`,
+    },
     verdict: {
       de: { valid: "stimmt überein", invalid: "Abweichung", missing: "ungeprüft", unchecked: "ungeprüft" },
       en: { valid: "matches", invalid: "mismatch", missing: "unchecked", unchecked: "unchecked" },
