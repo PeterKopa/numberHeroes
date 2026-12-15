@@ -1,0 +1,385 @@
+"use strict";
+
+const NumberHeroes = (() => {
+  const ROWS = Object.freeze([2, 3, 4, 5, 6, 7, 8, 9]);
+  const TRANSFERS = [[14, 6], [23, 4], [16, 5], [21, 7], [18, 3], [26, 4], [12, 8]];
+  const { messagesFor } = typeof module !== "undefined" && module.exports ? require("./i18n.js") : NumberHeroesLanguage;
+  const STATUS = messagesFor("de").status;
+
+  function problem(left, right) {
+    return { left, right, expected: left * right };
+  }
+
+  function shuffle(items, random) {
+    const shuffled = [...items];
+    for (let index = shuffled.length - 1; index > 0; index--) {
+      const other = Math.floor(random() * (index + 1));
+      [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
+    }
+    return shuffled;
+  }
+
+  function makeQuestions(row, count, random = Math.random) {
+    if (!ROWS.includes(row) || ![4, 5].includes(count)) {
+      throw new RangeError("Wähle eine Reihe von 2 bis 9 und 4 oder 5 Aufgaben.");
+    }
+    const factors = shuffle(ROWS, random).slice(0, count);
+    const startsOnLeft = random() < 0.5;
+    return factors.map((factor, index) => {
+      const rowIsOnLeft = (index % 2 === 0) === startsOnLeft;
+      return { ...(rowIsOnLeft ? problem(row, factor) : problem(factor, row)), row };
+    });
+  }
+
+  function makeMixedRounds(rows, count, random = Math.random) {
+    if (rows.length < 2 || new Set(rows).size !== rows.length) {
+      throw new RangeError("Wähle mindestens zwei verschiedene Reihen.");
+    }
+    const questionsByRow = new Map(rows.map(row => [row, makeQuestions(row, count, random)]));
+    const sequence = [];
+    for (let index = 0; index < count; index++) {
+      const order = shuffle(rows, random);
+      if (order[0] === sequence.at(-1)?.row) {
+        order.push(order.shift());
+      }
+      sequence.push(...order.map(row => questionsByRow.get(row)[index]));
+    }
+    return rows.map((_, index) => sequence.slice(index * count, (index + 1) * count));
+  }
+
+  function transferQuestion(index) {
+    return problem(...TRANSFERS[index % TRANSFERS.length]);
+  }
+
+  class Round {
+    constructor({ questions, mode = "race", row = null, roundNumber = null, limitSeconds = null }) {
+      this.mode = mode;
+      this.row = row;
+      this.roundNumber = roundNumber;
+      this.limitSeconds = limitSeconds;
+      this.tasks = questions.map(question => ({
+        ...question, answer: null, status: "unseen", responseMs: null,
+      }));
+      this.index = 0;
+      this.status = "waiting";
+      this.activeMs = 0;
+      this.pausedMs = 0;
+      this.pauses = [];
+      this.segmentStart = null;
+      this.deadline = null;
+      this.pauseStart = null;
+      this.shownAt = null;
+    }
+
+    start(now) {
+      if (this.status !== "waiting") return;
+      this.status = "running";
+      this.segmentStart = now;
+      this.deadline = this.limitSeconds === null ? null : now + this.limitSeconds * 1000;
+      this.showQuestion(now);
+    }
+
+    elapsed(now) {
+      if (this.status !== "running") return this.activeMs;
+      return this.activeMs + Math.min(now, this.deadline ?? now) - this.segmentStart;
+    }
+
+    remaining(now) {
+      if (this.limitSeconds === null) return null;
+      return Math.max(0, this.limitSeconds * 1000 - this.elapsed(now));
+    }
+
+    showQuestion(now) {
+      this.tasks[this.index].status = "shown";
+      this.shownAt = this.elapsed(now);
+    }
+
+    tick(now) {
+      if (this.status === "running" && this.deadline !== null && now >= this.deadline) {
+        this.finish("timeout", this.deadline);
+      }
+    }
+
+    submit(value, now) {
+      this.tick(now);
+      if (this.status !== "running" || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+        return false;
+      }
+      const task = this.tasks[this.index];
+      task.answer = Number(value);
+      task.status = task.answer === task.expected ? "correct" : "wrong";
+      task.responseMs = Math.round(this.elapsed(now) - this.shownAt);
+      this.index++;
+      if (this.index === this.tasks.length) this.finish("complete", now);
+      else this.showQuestion(now);
+      return true;
+    }
+
+    pause(now) {
+      this.tick(now);
+      if (this.status !== "running") return;
+      this.activeMs = this.elapsed(now);
+      this.pauseStart = now;
+      this.status = "paused";
+    }
+
+    recordPause(now) {
+      const duration = now - this.pauseStart;
+      this.pauses.push({ afterActiveMs: Math.round(this.activeMs), durationMs: Math.round(duration) });
+      this.pausedMs += duration;
+      this.pauseStart = null;
+    }
+
+    resume(now) {
+      if (this.status !== "paused") return;
+      this.recordPause(now);
+      this.deadline = this.limitSeconds === null ? null : now + this.remaining(now);
+      this.segmentStart = now;
+      this.status = "running";
+    }
+
+    abort(now) {
+      this.tick(now);
+      if (["waiting", "running", "paused"].includes(this.status)) {
+        this.finish("aborted", now);
+      }
+    }
+
+    finish(status, now) {
+      this.activeMs = this.elapsed(now);
+      if (this.status === "paused") this.recordPause(now);
+      const task = this.tasks[this.index];
+      if (task?.status === "shown") task.responseMs = Math.round(this.activeMs - this.shownAt);
+      this.status = status;
+    }
+
+    summary(now) {
+      const counts = { correct: 0, wrong: 0, shown: 0, unseen: 0 };
+      for (const task of this.tasks) counts[task.status]++;
+      return {
+        mode: this.mode, row: this.row, roundNumber: this.roundNumber,
+        status: this.status, limitSeconds: this.limitSeconds,
+        activeMs: Math.round(this.elapsed(now)), pausedMs: Math.round(this.pausedMs),
+        pauses: this.pauses.map(pause => ({ ...pause })), counts,
+        tasks: this.tasks.map(task => ({ ...task })),
+      };
+    }
+  }
+
+  function rankByCorrectCountAndTime(entries, timeField) {
+    const compare = (a, b) => b.correct - a.correct || a[timeField] - b[timeField];
+    const sorted = [...entries].sort(compare);
+    let rank = 0;
+    return sorted.map((entry, index) => {
+      if (index === 0 || compare(entry, sorted[index - 1]) !== 0) rank = index + 1;
+      return { ...entry, rank };
+    });
+  }
+
+  function rankRaces(rounds) {
+    const groups = new Map();
+    for (const round of rounds) {
+      if (round.mode !== "race" || !["complete", "timeout"].includes(round.status)) continue;
+      const size = round.tasks.length;
+      if (!groups.has(size)) groups.set(size, []);
+      groups.get(size).push({ row: round.row, correct: round.counts.correct, activeMs: round.activeMs });
+    }
+    return [...groups].sort(([a], [b]) => a - b).map(([questionCount, members]) => ({
+      questionCount, rows: rankByCorrectCountAndTime(members, "activeMs"),
+    }));
+  }
+
+  function rankMixedRows(rowResults, questionCount, rounds) {
+    const aborted = rounds.some(round => round.mode === "mixed" && round.status === "aborted");
+    if (aborted) return [];
+    const eligible = rowResults.filter(({ correct, wrong, shown, unseen }) =>
+      correct > 0 && correct + wrong + shown + unseen === questionCount);
+    if (!eligible.length) return [];
+    const entries = eligible.map(({ row, correct, correctResponseMs }) => ({ row, correct, correctResponseMs }));
+    return [{ questionCount, rows: rankByCorrectCountAndTime(entries, "correctResponseMs") }];
+  }
+
+  function rankingsByRow(ranking) {
+    return new Map(ranking.flatMap(group => group.rows.map(entry => [entry.row, entry])));
+  }
+
+  function podiumPlaces(report) {
+    const group = report.ranking.find(group => group.questionCount === report.config.questionCount);
+    if (!group) return [];
+    const places = new Map();
+    for (const entry of group.rows) {
+      if (entry.correct === 0 || entry.rank > 3) break;
+      if (!places.has(entry.rank)) places.set(entry.rank, []);
+      places.get(entry.rank).push({ ...entry, questionCount: group.questionCount });
+    }
+    return [...places].map(([rank, rows]) => ({ rank, rows }));
+  }
+
+  function isTrainingRound(round) {
+    return round.mode === "race" || round.mode === "mixed";
+  }
+
+  function taskRow(round, task) {
+    return task.row ?? round.row ?? task.left;
+  }
+
+  function combinationKey(task) {
+    return Math.min(task.left, task.right) + "×" + Math.max(task.left, task.right);
+  }
+
+  function practiceQuestions(rounds) {
+    const combinations = new Map();
+    for (const round of rounds) {
+      if (!isTrainingRound(round)) continue;
+      for (const task of round.tasks) {
+        if (!["wrong", "shown"].includes(task.status)) continue;
+        const key = combinationKey(task);
+        if (!combinations.has(key)) combinations.set(key, problem(task.left, task.right));
+      }
+    }
+    return [...combinations.values()];
+  }
+
+  function practiceCards(report) {
+    const cards = new Map(report.review.map(task => [combinationKey(task), { ...task, state: "open" }]));
+    for (const round of report.rounds) {
+      for (const task of round.tasks) {
+        const card = cards.get(combinationKey(task));
+        if (!card) continue;
+        if (round.mode === "practice" && task.status === "correct") card.state = "solved";
+        if ((isTrainingRound(round) || round.mode === "practice") && task.status === "wrong") card.state = "retry";
+      }
+    }
+    return [...cards.values()];
+  }
+
+  function makeReport(date, config, rounds, now) {
+    const summaries = rounds.map(round => round.summary(now));
+    const totals = { correct: 0, wrong: 0, shown: 0, unseen: 0 };
+    const resultsByRow = new Map(config.rows.map(row => [row, { row, ...totals, correctResponseMs: null }]));
+    for (const round of summaries.filter(isTrainingRound)) {
+      for (const status of Object.keys(totals)) totals[status] += round.counts[status];
+      for (const task of round.tasks) {
+        const entry = resultsByRow.get(taskRow(round, task));
+        entry[task.status]++;
+        if (task.status === "correct") entry.correctResponseMs = (entry.correctResponseMs ?? 0) + task.responseMs;
+      }
+    }
+    const rowResults = [...resultsByRow.values()];
+    const ranking = config.mode === "mixed" ? rankMixedRows(rowResults, config.questionCount, summaries) : rankRaces(summaries);
+    return {
+      date, config: { ...config, rows: [...config.rows] }, totals, ranking, rowResults,
+      review: practiceQuestions(summaries), rounds: summaries,
+    };
+  }
+
+  function roundName(round, language = "de") {
+    const text = messagesFor(language);
+    if (round.mode === "mixed") return text.mixedRound(round.roundNumber);
+    return round.mode === "race" ? text.tableName(round.row) : text.mode[round.mode];
+  }
+
+  function markdown(report, language = "de") {
+    const text = messagesFor(language);
+    const labels = text.report;
+    const { date, config, totals, ranking, rowResults, review, rounds } = report;
+    const mixed = config.mode === "mixed";
+    const tableRow = cells => "| " + cells.join(" | ") + " |";
+    const tableHeader = columns => [tableRow(columns), tableRow(columns.map(() => "---"))];
+    const lines = [
+      "# " + labels.title, "",
+      "- " + labels.date + ": " + date,
+      "- " + text.gameMode + ": " + text.mode[mixed ? "mixed" : "race"],
+      "- " + labels.rows + ": " + config.rows.join(", "),
+      "- " + labels.settings + ": " + labels.setup(config.questionCount, mixed, config.limitSeconds, config.transfer),
+      "- " + (mixed ? labels.mixedTotals : labels.raceTotals) + ": " + labels.totals(totals), "",
+    ];
+    if (mixed) {
+      const rankedRows = rankingsByRow(ranking);
+      lines.push("## " + labels.rowResults, "", labels.tieRule, "", ...tableHeader(labels.mixedHeaders));
+      for (const entry of rowResults) {
+        const rank = rankedRows.get(entry.row)?.rank ?? "—";
+        lines.push(tableRow([
+          rank, text.tableShort(entry.row), entry.correct, entry.wrong, entry.shown, entry.unseen, entry.correctResponseMs ?? "—",
+        ]));
+      }
+      lines.push("");
+    } else {
+      lines.push("## " + labels.ranking, "");
+      if (!ranking.length) lines.push(labels.unranked, "");
+      for (const group of ranking) {
+        lines.push("### " + text.tableQuestionCount(group.questionCount), "", ...tableHeader(labels.rankingHeaders));
+        for (const entry of group.rows) {
+          lines.push(tableRow([entry.rank, text.tableShort(entry.row), entry.correct, entry.activeMs]));
+        }
+        lines.push("");
+      }
+    }
+    lines.push("## " + labels.review, "", review.map(task => task.left + " × " + task.right).join(", ") || labels.noReview, "");
+    for (const round of rounds) {
+      lines.push("## " + roundName(round, language), "", "- " + labels.status + ": " + text.status[round.status],
+        "- " + labels.limit + ": " + (round.limitSeconds === null ? labels.noLimit : round.limitSeconds + " s"),
+        "- " + labels.active + ": " + round.activeMs + " ms",
+        "- " + labels.pauses + ": " + labels.pauseCount(round.pauses.length, round.pausedMs),
+        "- " + labels.tasks + ": " + labels.totals(round.counts));
+      for (const pause of round.pauses) {
+        lines.push("  - " + labels.pauseDetail(pause.afterActiveMs, pause.durationMs));
+      }
+      lines.push("", ...tableHeader(mixed ? labels.taskHeadersMixed : labels.taskHeaders));
+      for (const task of round.tasks) {
+        const cells = [
+          `${task.left} × ${task.right}`, task.expected, task.answer ?? "—", text.status[task.status], task.responseMs ?? "—",
+        ];
+        if (mixed) cells.unshift(isTrainingRound(round) ? text.tableShort(taskRow(round, task)) : "—");
+        lines.push(tableRow(cells));
+      }
+      lines.push("");
+    }
+    return lines.join("\n");
+  }
+
+  function csv(report, proof, language = "de") {
+    const text = messagesFor(language);
+    const labels = text.report;
+    const mixed = report.config.mode === "mixed";
+    const rows = [labels.csvHeaders(mixed)];
+    const review = new Set(report.review.map(combinationKey));
+    const rankedRows = rankingsByRow(report.ranking);
+    report.rounds.forEach((round, index) => {
+      for (const task of round.tasks) {
+        const row = isTrainingRound(round) ? taskRow(round, task) : null;
+        const ranking = rankedRows.get(row);
+        const suggested = row !== null && review.has(combinationKey(task)) && ["wrong", "shown"].includes(task.status);
+        rows.push([
+          report.date, text.mode[mixed ? "mixed" : "race"], report.config.rows.join(" "),
+          report.config.questionCount, report.config.limitSeconds, report.config.transfer ? labels.yes : labels.no,
+          index + 1, round.mode === "race" ? labels.race : text.mode[round.mode],
+          row, text.status[round.status],
+          round.limitSeconds, round.activeMs, round.pauses.length, round.pausedMs, JSON.stringify(round.pauses),
+          round.counts.correct, round.counts.wrong, round.counts.shown, round.counts.unseen,
+          ranking?.rank, ranking?.correctResponseMs ?? ranking?.activeMs,
+          task.left + " × " + task.right, task.expected, task.answer, text.status[task.status], task.responseMs,
+          suggested ? labels.yes : labels.no,
+        ]);
+      }
+    });
+    if (proof) {
+      rows[0].push(labels.instructions, labels.checksum);
+      for (let index = 1; index < rows.length; index++) {
+        rows[index].push(index === 1 ? proof.instructions : "", index === 1 ? proof.checksum : "");
+      }
+    }
+    const field = value => {
+      const cell = String(value ?? "");
+      return /[",\r\n]/.test(cell) ? '"' + cell.replaceAll('"', '""') + '"' : cell;
+    };
+    return rows.map(row => row.map(field).join(",")).join("\r\n") + "\r\n";
+  }
+
+  return {
+    ROWS, STATUS, Round, makeQuestions, makeMixedRounds, transferQuestion, rankRaces,
+    isTrainingRound, podiumPlaces, rankingsByRow, practiceQuestions, practiceCards, makeReport, roundName, markdown, csv,
+  };
+})();
+
+if (typeof module !== "undefined" && module.exports) module.exports = NumberHeroes;
