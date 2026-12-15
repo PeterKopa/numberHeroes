@@ -39,9 +39,10 @@ const ReportProof = (() => {
   }
 
   async function verify(text) {
-    if (text.includes(uncheckedMarker)) return "unchecked";
+    // A checksum decides first: an unchecked marker must not hide a tampered report.
     const matches = [...text.matchAll(/\bNH1\.sha256\.([a-f0-9]{64})\b/g)];
-    if (matches.length !== 1) return "missing";
+    if (matches.length > 1) return "missing";
+    if (matches.length === 0) return text.includes(uncheckedMarker) ? "unchecked" : "missing";
     const [proof, digest] = matches[0];
     const start = matches[0].index;
     const unsigned = text.slice(0, start) + prefix + text.slice(start + proof.length);

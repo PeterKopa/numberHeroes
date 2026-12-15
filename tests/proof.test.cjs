@@ -22,6 +22,14 @@ test("unchecked marker is recognized as unverifiable", async () => {
   assert.notEqual(await verify(report.replace(uncheckedMarker, "NH1.sha256." + "0".repeat(64))), "unchecked");
 });
 
+test("a checksum decides before an unchecked marker can hide a tampered report", async () => {
+  const report = await seal(`# Lernbericht\n\n5 von 5 richtig\n\nPrüfsumme: ${marker}\n`);
+  assert.equal(await verify(report.replace("5 von 5", "4 von 5") + ` ${uncheckedMarker}`), "invalid");
+  assert.equal(await verify(report + ` ${uncheckedMarker}`), "invalid");
+  assert.equal(await verify(report + report + uncheckedMarker), "missing");
+  assert.equal(await verify(`# Lernbericht\n\nPrüfsumme: ${uncheckedMarker}\n`), "unchecked");
+});
+
 test("CSV has a checksum column and tolerates copy and download line endings", async () => {
   const config = { mode: "race", rows: [3], questionCount: 4, limitSeconds: 30, transfer: false };
   const round = new Round({ questions: makeQuestions(3, 4), row: 3, limitSeconds: 30 });
