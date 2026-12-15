@@ -1,0 +1,8 @@
+# JetBrains IDEs (GoLand, IntelliJ, ...)
+.idea/
+
+# OpenCode
+.opencode/
+
+# macOS
+.DS_Store

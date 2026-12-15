@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="Übe das kleine Einmaleins beim winterlichen Figurenrennen.">
+  <title>NumberHeroes – Einmaleins-Rennen</title>
+  <link rel="icon" href="assets/hero-2.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="i18n.js"></script>
+  <script defer src="logic.js"></script>
+  <script defer src="proof.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="wordmark"><span class="brand-icon" aria-hidden="true">×</span> Number<span>Heroes</span></div>
+      <div class="header-actions">
+        <label class="sr-only" for="language" data-i18n="language">Sprache</label>
+        <select id="language"></select>
+        <button class="button button-quiet" id="rules-button" type="button"><span class="help-icon" aria-hidden="true">?</span> <span data-i18n="rules">Spielregeln</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="setup" aria-labelledby="welcome-title">
+      <div class="welcome">
+        <div class="welcome-art" aria-hidden="true"></div>
+        <div class="welcome-copy">
+          <h1 id="welcome-title"><span data-i18n="welcomeIntro">Das kleine</span><br><span data-i18n="welcomeRace">Einmaleins-Rennen</span></h1>
+          <p data-i18n="welcomeCopy">Wähle deine Zahlenreihen und bring die Winterhelden mit richtigen Antworten ins Ziel.</p>
+        </div>
+      </div>
+
+      <form class="setup-grid" id="setup-form">
+        <fieldset class="panel row-panel">
+          <legend class="sr-only" data-i18n="tables">Zahlenreihen</legend>
+          <div class="panel-heading">
+            <div>
+              <h2 data-i18n="chooseTables">Wähle deine Reihen</h2>
+              <p data-i18n="tableHeroes">Jede Reihe hat eine eigene Figur.</p>
+            </div>
+            <button type="button" class="button button-quiet" id="toggle-rows">Alle abwählen</button>
+          </div>
+          <div class="hero-grid" id="hero-grid"></div>
+        </fieldset>
+
+        <div class="panel settings-panel">
+          <h2 data-i18n="settings">Runde einstellen</h2>
+          <fieldset class="setting" aria-describedby="mode-hint">
+            <legend data-i18n="gameMode">Spielmodus</legend>
+            <div class="options">
+              <label><input type="radio" name="mode" value="race" checked><span data-i18n="mode.race">Reihe für Reihe</span></label>
+              <label><input type="radio" name="mode" value="mixed" id="mode-mixed"><span data-i18n="mode.mixed">Gemischt</span></label>
+            </div>
+            <p class="mode-hint" id="mode-hint" data-i18n="modeHint">Gemischt wechselt nach jeder Aufgabe die Reihe.</p>
+          </fieldset>
+          <fieldset class="setting">
+            <legend id="count-label">Aufgaben pro Reihe</legend>
+            <div class="options">
+              <label><input type="radio" name="count" value="4"><span id="count-option-4">4 Aufgaben</span></label>
+              <label><input type="radio" name="count" value="5" checked><span id="count-option-5">5 Aufgaben</span></label>
+            </div>
+          </fieldset>
+          <div class="setting">
+            <div class="slider-label">
+              <label for="limit" id="limit-label">Zeit pro Reihe</label>
+              <output for="limit" id="limit-output">60 Sek.</output>
+            </div>
+            <input id="limit" type="range" min="10" max="120" value="60">
+            <div class="bounds" aria-hidden="true"><span id="limit-min">10 Sek.</span><span id="limit-max">120 Sek.</span></div>
+          </div>
+          <label class="transfer-setting">
+            <input type="checkbox" id="transfer">
+            <span><span data-i18n="bonus">Größere Aufgaben</span> <small data-i18n="bonusHint">Optional und ohne Zeitlimit</small></span>
+          </label>
+          <button type="submit" class="button button-primary full" id="setup-start"><span data-i18n="enterRace">Zum Rennen</span> <span aria-hidden="true">→</span></button>
+          <p class="selection-count" id="selection-count" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <section id="game" aria-labelledby="game-title" hidden>
+      <div class="game-top">
+        <h1 id="game-title" tabindex="-1"></h1>
+        <button type="button" class="button button-quiet" id="end-training">Training beenden</button>
+      </div>
+      <div class="stage panel">
+        <div class="race-track" id="race-track">
+          <div class="track-line">
+            <img id="runner" width="72" height="72" alt="">
+            <span class="finish-flag" aria-hidden="true">⚑</span>
+          </div>
+          <p id="track-text"></p>
+        </div>
+        <div class="stage-body">
+          <div id="ready">
+            <h2 id="ready-title"></h2>
+            <p id="ready-copy"></p>
+            <button type="button" class="button button-primary" id="round-start"></button>
+            <button type="button" class="button button-quiet" id="transfer-skip" hidden data-i18n="skip">Überspringen</button>
+          </div>
+          <div id="playing" hidden>
+            <div class="meters">
+              <p id="question-number"></p>
+              <p id="timer" role="timer" aria-label="Verbleibende Zeit"></p>
+            </div>
+            <form id="answer-form" novalidate>
+              <label for="answer" id="equation"></label>
+              <div class="answer-controls">
+                <input id="answer" inputmode="numeric" pattern="[0-9]+" maxlength="12" autocomplete="off" enterkeyhint="done" aria-describedby="answer-error">
+                <button type="submit" class="button button-primary">OK <span aria-hidden="true">↵</span></button>
+              </div>
+              <p id="answer-error" role="status"></p>
+            </form>
+            <div id="paused" hidden>
+              <h2 data-i18n="pause">Pause</h2>
+              <p data-i18n="pauseCopy">Die Uhr wartet auf dich.</p>
+            </div>
+            <div class="round-actions">
+              <button type="button" class="button button-secondary" id="pause">Pause</button>
+              <button type="button" class="button button-quiet" id="abort" data-i18n="abort">Runde abbrechen</button>
+            </div>
+          </div>
+          <div id="round-result" hidden>
+            <h2 id="result-title"></h2>
+            <p id="result-summary"></p>
+            <ul id="result-tasks"></ul>
+            <button type="button" class="button button-primary" id="after-round"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" aria-labelledby="results-title" hidden>
+      <div class="results-banner">
+        <div>
+          <h1 id="results-title" tabindex="-1" data-i18n="resultsTitle">Dein Ergebnis</h1>
+          <p id="results-summary"><strong id="results-score"></strong> <span data-i18n="answeredCorrectly">richtig gelöst</span></p>
+        </div>
+        <button type="button" class="button button-secondary" id="new-training"><span data-i18n="newTraining">Neues Training</span> <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="report-grid">
+        <section class="panel podium-panel" aria-labelledby="podium-title">
+          <h2 id="podium-title" data-i18n="podiumTitle">Dein Siegerpodest</h2>
+          <p class="muted" data-i18n="podiumRule">Bei gleich vielen richtigen Antworten entscheidet die Zeit.</p>
+          <ol class="podium" id="podium" role="list"></ol>
+          <p class="muted" id="empty-podium" hidden data-i18n="emptyPodium">Hier landen deine stärksten Reihen, wenn du eine Runde mit richtigen Antworten beendest.</p>
+          <details class="ranking-details" id="ranking-details">
+            <summary id="ranking-title" data-i18n="allTables">Alle Reihen ansehen</summary>
+            <p class="muted" id="ranking-explanation"></p>
+            <div id="ranking"></div>
+          </details>
+        </section>
+        <section class="panel practice-panel" aria-labelledby="practice-title">
+          <h2 id="practice-title" data-i18n="practicePanel">Noch mal üben</h2>
+          <p id="practice-description" class="muted"></p>
+          <ul class="practice-list" id="practice-list" role="list"></ul>
+          <button type="button" class="button button-primary" id="start-practice"><span data-i18n="practiceUntimed">Ohne Zeitlimit üben</span> <span aria-hidden="true">→</span></button>
+        </section>
+        <details class="panel export-panel" id="report-details">
+          <summary data-i18n="shareResults">Ergebnis teilen</summary>
+          <div class="report-tools">
+            <label for="report-format" data-i18n="format">Format</label>
+            <select id="report-format">
+              <option>Markdown</option>
+              <option>JSON</option>
+              <option>CSV</option>
+            </select>
+            <button type="button" class="button button-secondary" id="copy-report" data-i18n="copy">Kopieren</button>
+            <button type="button" class="button button-secondary" id="download-report" data-i18n="download">Herunterladen</button>
+          </div>
+          <label class="sr-only" for="report-text" data-i18n="copyLabel">Bericht zum manuellen Kopieren</label>
+          <textarea id="report-text" readonly spellcheck="false" rows="12"></textarea>
+          <p id="checksum-status" role="status"></p>
+          <p id="copy-status" role="status"></p>
+        </details>
+      </div>
+    </section>
+    <noscript>
+      <p>Bitte aktiviere JavaScript, um NumberHeroes zu spielen.</p>
+      <p lang="en">Please turn on JavaScript to play NumberHeroes.</p>
+    </noscript>
+  </main>
+
+  <footer class="shell site-footer">
+    <span data-i18n="offline">Auch offline spielbar · Ohne Konto</span>
+    <div class="footer-actions">
+      <button class="button button-quiet" id="verify-button" type="button" data-i18n="verifyResult">Ergebnis prüfen</button>
+      <button class="button button-quiet" id="privacy-button" type="button" data-i18n="privacy">Datenschutz</button>
+      <a class="button button-quiet" href="https://github.com/PeterKopa/numberHeroes" data-i18n="github">Projekt auf GitHub</a>
+    </div>
+  </footer>
+
+  <dialog id="rules" aria-labelledby="rules-title">
+    <h2 id="rules-title" data-i18n="howToPlay">So spielst du</h2>
+    <ol>
+      <li data-i18n="rulesTables">Wähle die Reihen, die du üben möchtest. Im Modus Gemischt wechselt die Reihe mit jeder Aufgabe.</li>
+      <li data-i18n="rulesAnswer">Starte jede Runde, wenn du bereit bist. Gib die Antwort ein und drücke Enter oder OK.</li>
+      <li data-i18n="rulesResults">Nach der Runde siehst du die Lösungen. Bei deinem Ergebnis kannst du Aufgaben noch einmal in Ruhe üben.</li>
+    </ol>
+    <form method="dialog"><button class="button button-primary" data-i18n="understood">Verstanden</button></form>
+  </dialog>
+
+  <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+    <h2 id="privacy-title" data-i18n="privacy">Datenschutz</h2>
+    <p data-i18n="privacyGame">Das Spiel läuft ohne Konto, Werbung und Analyse-Tracking. Einstellungen, Aufgaben, Antworten und Spielzeiten werden im Browser verarbeitet. Beim Neuladen wird das laufende Spiel zurückgesetzt.</p>
+    <p data-i18n="privacyResults">Wenn du dein Ergebnis kopierst, herunterlädst oder eine Prüfsumme kontrollierst, geschieht das auf deinem Gerät.</p>
+    <p data-i18n="privacyHosting">Beim Aufruf der Online-Version erhält der Hostingdienst OpenAI technische Verbindungsdaten wie deine IP-Adresse, Browserdaten und den Zeitpunkt des Abrufs.</p>
+    <p><a href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noopener noreferrer" data-i18n="hostingPrivacy">Datenschutzhinweise von OpenAI</a></p>
+    <form method="dialog"><button class="button button-primary" data-i18n="close">Schließen</button></form>
+  </dialog>
+
+  <dialog id="verify-dialog" aria-labelledby="verify-title">
+    <h2 id="verify-title" data-i18n="verifyResult">Ergebnis prüfen</h2>
+    <form id="verify-form">
+      <label for="verify-text" data-i18n="verifyInput">Füge dein Ergebnis zusammen mit der Prüfsumme ein.</label>
+      <textarea id="verify-text" rows="7" spellcheck="false" required></textarea>
+      <p id="verify-status" role="status"></p>
+      <div class="verify-actions">
+        <button type="button" class="button button-quiet" id="verify-close" data-i18n="close">Schließen</button>
+        <button type="submit" class="button button-primary" data-i18n="verifyChecksum">Prüfsumme prüfen</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
