@@ -5,7 +5,7 @@ const path = require("node:path");
 const { marker, uncheckedMarker, seal, verify } = require("../proof.js");
 const { Round, makeQuestions, makeReport, csv } = require("../logic.js");
 
-test("the checksum detects edits anywhere in a report", async () => {
+test("the checksum detects edits to a report when its checksum is unchanged", async () => {
   const report = await seal(`# Lernbericht\n\n5 von 5 richtig\n\nPrüfsumme: ${marker}\n`);
   assert.match(report, /NH1\.sha256\.[a-f0-9]{64}/);
   assert.equal(await verify(report), "valid");
@@ -13,6 +13,14 @@ test("the checksum detects edits anywhere in a report", async () => {
   assert.equal(await verify(report + "Weitere Ergebnisse"), "invalid");
   assert.equal(await verify(report.replace(/NH1\.sha256\.[a-f0-9]{64}/, "")), "missing");
   assert.equal(await verify(report + report), "missing");
+});
+
+test("a matching checksum does not authenticate the original export", async () => {
+  const draft = `# Lernbericht\n\n5 von 5 richtig\n\nPrüfsumme: ${marker}\n`;
+  const report = await seal(draft);
+  const editedReport = await seal(draft.replace("5 von 5", "4 von 5"));
+  assert.notEqual(editedReport, report);
+  assert.equal(await verify(editedReport), "valid");
 });
 
 test("unchecked marker is recognized as unverifiable", async () => {
