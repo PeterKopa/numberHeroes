@@ -363,9 +363,9 @@ const NumberHeroes = (() => {
       }
     });
     if (proof) {
-      rows[0].push(labels.instructions, labels.checksum);
+      rows[0].push(labels.checksum);
       for (let index = 1; index < rows.length; index++) {
-        rows[index].push(index === 1 ? proof.instructions : "", index === 1 ? proof.checksum : "");
+        rows[index].push(index === 1 ? proof.checksum : "");
       }
     }
     const field = value => {

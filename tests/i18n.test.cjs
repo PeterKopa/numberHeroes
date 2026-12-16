@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { detectLanguage, messagesFor } = require("../i18n.js");
 const { Round, makeQuestions, makeReport, markdown, csv } = require("../logic.js");
-const { marker, instructionsFor, seal, verify } = require("../proof.js");
+const { marker, seal, verify } = require("../proof.js");
 
 test("the browser defaults to its first supported language, with German as the fallback", () => {
   assert.equal(detectLanguage(["en-GB", "de"]), "en");
@@ -30,11 +30,12 @@ test("English Markdown and CSV localize the report without changing checksum ver
   assert.match(english, /Unanswered \(shown\)/);
   assert.match(markdown(report), /## 3er-Reihe/);
 
-  const stampedCsv = await seal(csv(report, { checksum: marker, instructions: instructionsFor("en") }, "en"));
+  const stampedCsv = await seal(csv(report, { checksum: marker }, "en"));
   assert.match(stampedCsv.split("\r\n")[0], /Date,Game mode,Selected tables/);
-  assert.match(stampedCsv, /AI verification instructions,Checksum/);
-  assert.match(stampedCsv, /“matches”, “mismatch”, or “unchecked”/);
+  assert.match(stampedCsv.split("\r\n")[0], /,Checksum$/);
+  assert.doesNotMatch(stampedCsv, /AI verification instructions/);
   assert.equal(await verify(stampedCsv), "valid");
   assert.equal(await verify(stampedCsv.replace("Time expired", "Completed")), "invalid");
   assert.equal(messagesFor("en").report.checksum, "Checksum");
+  assert.equal(messagesFor("de").report.instructions, undefined);
 });

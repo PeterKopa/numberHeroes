@@ -28,7 +28,7 @@ Unter **Ergebnis teilen** kannst du dein Rennen als Markdown, JSON oder CSV kopi
 
 Im Terminal geht das mit `node verify-report.cjs mein-rennen.md`. Auf dem Mac prüfst du den kopierten Text mit `pbpaste | node verify-report.cjs`. Das Ergebnis erscheint auf Deutsch bei deutscher Terminalsprache oder mit `--lang=de`, sonst auf Englisch.
 
-Die Prüfsumme bestätigt, dass der Berichtstext nach dem Export unverändert blieb. Die Echtheit des Spielverlaufs bleibt eine Frage des Vertrauens zur Person, die den Bericht teilt.
+Die Prüfsumme bestätigt, dass der Berichtstext nach dem Export unverändert blieb. Die Echtheit des Spielverlaufs bleibt eine Frage des Vertrauens zur Person, die den Bericht teilt. Berichte enthalten keine Anweisungen an KI-Prüfer; die Prüfung erfolgt über die Web-App oder `verify-report.cjs`.
 
 ### Datenschutz
 
@@ -64,7 +64,7 @@ Under **Share results**, copy or save your results as Markdown, JSON, or CSV. Pa
 
 In the terminal, run `node verify-report.cjs my-race.md`. On a Mac, check copied results with `pbpaste | node verify-report.cjs`. The verdict is printed in German for a German terminal language or with `--lang=de`, and in English otherwise.
 
-The checksum confirms that the report text stayed unchanged after export. Whether the game actually took place remains a matter of trust in the person who shares the report.
+The checksum confirms that the report text stayed unchanged after export. Whether the game actually took place remains a matter of trust in the person who shares the report. Reports do not contain instructions for AI checkers; verify them with the web app or `verify-report.cjs`.
 
 ### Privacy
 
