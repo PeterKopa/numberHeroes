@@ -51,12 +51,41 @@ test("mixes equal numbers of unique tasks per row and switches rows even between
           assert.equal(factors.length, count);
           assert.equal(new Set(factors).size, count);
         }
+        const compositions = new Set();
+        const totals = rows.map(() => 0);
+        for (const round of rounds) {
+          const roundCounts = rows.map(row => round.filter(task => task.row === row).length);
+          assert.ok(Math.max(...roundCounts) - Math.min(...roundCounts) <= 1);
+          compositions.add(roundCounts.join(","));
+          roundCounts.forEach((value, index) => { totals[index] += value; });
+          assert.ok(Math.max(...totals) - Math.min(...totals) <= 1);
+        }
+        assert.equal(compositions.size, count % size === 0 ? 1 : size,
+          `${size} tables, ${count} questions per round`);
       }
     }
   }
   assert.throws(() => makeMixedRounds([2], 4), RangeError);
   assert.throws(() => makeMixedRounds([2, 2], 4), RangeError);
   assert.notDeepEqual(makeMixedRounds([2, 5, 9], 5, () => 0), makeMixedRounds([2, 5, 9], 5, () => 0.99));
+});
+
+test("balances tables inside every mixed round instead of only across all rounds", () => {
+  let state = 0;
+  const random = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  const rows = [2, 3, 4];
+  const rounds = makeMixedRounds(rows, 4, random);
+  assert.equal(rounds.length, 3);
+  for (const round of rounds) {
+    assert.equal(round.length, 4);
+    const counts = rows.map(row => round.filter(task => task.row === row).length);
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1);
+  }
+  const tasks = rounds.flat();
+  assert.ok(tasks.every((task, index) => task.row !== tasks[index - 1]?.row));
 });
 
 test("starts only on request, rejects the exact deadline and distinguishes open tasks", () => {

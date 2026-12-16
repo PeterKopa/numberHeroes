@@ -30,20 +30,56 @@ const NumberHeroes = (() => {
     });
   }
 
+  function arrangeMixedRound(counts, total, previousLast, random) {
+    const sequence = [];
+    function fill() {
+      if (sequence.length === total) return true;
+      const candidates = shuffle([...counts.keys()].filter(row => counts.get(row) > 0), random);
+      candidates.sort((a, b) => counts.get(b) - counts.get(a));
+      for (const row of candidates) {
+        if (row === sequence.at(-1) || (sequence.length === 0 && row === previousLast)) continue;
+        counts.set(row, counts.get(row) - 1);
+        sequence.push(row);
+        if (fill()) return true;
+        sequence.pop();
+        counts.set(row, counts.get(row) + 1);
+      }
+      return false;
+    }
+    if (!fill()) throw new Error("Could not arrange a mixed round.");
+    return sequence;
+  }
+
   function makeMixedRounds(rows, count, random = Math.random) {
     if (rows.length < 2 || new Set(rows).size !== rows.length) {
       throw new RangeError("Expected at least two different tables.");
     }
     const questionsByRow = new Map(rows.map(row => [row, makeQuestions(row, count, random)]));
-    const sequence = [];
-    for (let index = 0; index < count; index++) {
-      const order = shuffle(rows, random);
-      if (order[0] === sequence.at(-1)?.row) {
-        order.push(order.shift());
+    const order = shuffle(rows, random);
+    const base = Math.floor(count / order.length);
+    const extras = count % order.length;
+    const used = new Map(rows.map(row => [row, 0]));
+    const rounds = [];
+    let previousLast = null;
+    let cycleOffset = 0;
+    for (let roundIndex = 0; roundIndex < order.length; roundIndex++) {
+      const counts = new Map(order.map(row => [row, base]));
+      const shift = (roundIndex * extras) % order.length;
+      // Start each new rotation one row later to avoid repeating the same extra groups.
+      if (roundIndex > 0 && shift === 0) cycleOffset++;
+      for (let offset = 0; offset < extras; offset++) {
+        const row = order[(shift + cycleOffset + offset) % order.length];
+        counts.set(row, counts.get(row) + 1);
       }
-      sequence.push(...order.map(row => questionsByRow.get(row)[index]));
+      const sequence = arrangeMixedRound(counts, count, previousLast, random);
+      rounds.push(sequence.map(row => {
+        const index = used.get(row);
+        used.set(row, index + 1);
+        return questionsByRow.get(row)[index];
+      }));
+      previousLast = sequence.at(-1);
     }
-    return rows.map((_, index) => sequence.slice(index * count, (index + 1) * count));
+    return rounds;
   }
 
   function transferQuestion(index) {
