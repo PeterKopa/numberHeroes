@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
-const { cp, mkdir, mkdtemp, readFile, rm, writeFile } = require("node:fs/promises");
+const { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } = require("node:fs/promises");
 const { join } = require("node:path");
 
 test("prepares site files and footer metadata from the selected commit", async t => {
@@ -17,6 +17,8 @@ test("prepares site files and footer metadata from the selected commit", async t
   for (const file of [...files, "prepare-site.cjs"]) {
     await cp(join(__dirname, "..", file), join(repo, file), { recursive: true });
   }
+  await mkdir(join(repo, "assets", "nested"));
+  await writeFile(join(repo, "assets", "nested", "sample.txt"), "Nested asset");
 
   const options = { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] };
   const git = (...args) => execFileSync("git", args, options).trim();
@@ -55,4 +57,21 @@ test("prepares site files and footer metadata from the selected commit", async t
     await readFile(join(directory, "build", "assets", "hero-2.png")),
     await readFile(join(repo, "assets", "hero-2.png")),
   );
+  assert.equal(await readFile(join(directory, "build", "assets", "nested", "sample.txt"), "utf8"), "Nested asset");
+
+  await t.test("rejects a literal backslash in an asset name before creating the output", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const asset = "assets/cover\\small.png";
+    await writeFile(join(repo, asset), "Sample asset");
+    git("add", "--", asset);
+    git("commit", "--quiet", "-m", "Add asset with a nonportable name");
+    const destination = join(directory, "invalid");
+
+    assert.throws(() => execFileSync(process.execPath, ["prepare-site.cjs", "HEAD", destination], {
+      ...options,
+      env: { ...process.env, LC_ALL: "en" },
+    }), { status: 1, stderr: /^Unsafe asset path:/ });
+    await assert.rejects(stat(destination), { code: "ENOENT" });
+  });
 });

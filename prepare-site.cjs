@@ -31,6 +31,10 @@ async function prepareSite(args, text) {
 
   // Read every file from the resolved commit, even if the checkout has local edits.
   const assets = git("ls-tree", "-r", "--name-only", "-z", commit, "--", "assets/").toString().split("\0").filter(Boolean);
+  // Git uses slash separators; reject components Windows can reinterpret.
+  const unsafeAsset = assets.find(file => file.split("/").some(part => !part || /[\\:]|[. ]$/.test(part)));
+  if (unsafeAsset) throw new Error(text.siteUnsafeAsset(JSON.stringify(unsafeAsset)));
+
   const files = new Map([...siteFiles, ...assets].map(file => [file, git("show", `${commit}:${file}`)]));
   const html = files.get("index.html").toString();
   if (!html.includes(buildMarker)) throw new Error(text.siteMissingBuildInfo);
