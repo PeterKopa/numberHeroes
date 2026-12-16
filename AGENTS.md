@@ -25,12 +25,13 @@ mise exec jactionlint@latest -- jactionlint .github/workflows/test.yml
 - **Modules.** Start each file with `"use strict"` and an IIFE that exposes one global (`NumberHeroes`, `NumberHeroesLanguage`, `ReportProof`) and sets `module.exports` under Node; give new modules the same shape. Write short English comments.
 - **Separation.** Keep game logic in `logic.js`, test it there and keep `app.js` thin: `logic.js` works on plain values and a passed-in monotonic clock (`performance.now()`) and checks its deadline whenever an answer is submitted, so it runs under Node as well as in the browser; `document` and `window` belong to `app.js`.
 - **Ranking.** Race mode ranks rounds with the status `complete` or `timeout`; mixed mode suspends the whole ranking when a round was aborted.
-- **Checksum.** Seal reports with `seal()`, which replaces the marker `@@NUMBERHEROES_PROOF@@` with `NH1.sha256.<64 hex>`; browsers that lack `crypto.subtle` (Safari via `file://`) export the marker `NH1.unchecked`. Every change to the report text changes the checksum, so update `tests/proof.test.cjs` together with the report format.
+- **Checksum.** Describe verification as checking whether the supplied report text matches its included checksum. Seal reports with `seal()`, which replaces the marker `@@NUMBERHEROES_PROOF@@` with `NH1.sha256.<64 hex>`; browsers that lack `crypto.subtle` (Safari via `file://`) export the marker `NH1.unchecked`. Update `tests/proof.test.cjs` when changing the report format.
 - **CSV.** Keep CRLF as the line ending and keep the BOM and line-ending normalisation in `verify()`.
 - **Fallbacks.** The browser falls back to German (`defaultLanguage`), the terminal checker to English.
 
 ## Review workflow
 
+- Focus reviews and documentation on the current state and observable behavior. Include historical context only when the user asks for it.
 - Reproduce a reported finding before fixing it, and add a regression test for every fix.
 - Validate workflow changes with `jactionlint` and pin GitHub Actions to full commit SHAs.
 - Keep commits to source and documentation files: `.gitignore` covers `.idea/` and `.opencode/`, and a `mise.toml` gets the same treatment.
