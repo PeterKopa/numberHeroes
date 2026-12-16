@@ -2,7 +2,7 @@
 
 const { execFileSync } = require("node:child_process");
 const { mkdir, writeFile } = require("node:fs/promises");
-const { dirname, join, resolve } = require("node:path");
+const { dirname, resolve, sep } = require("node:path");
 const { detectLanguage, messagesFor } = require("./i18n.js");
 
 const buildMarker = '<span id="build-info" hidden></span>';
@@ -14,6 +14,15 @@ function git(...args) {
 
 function escapeAttribute(value) {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+}
+
+// Windows recognizes device names even with extensions or superscript digits.
+const deviceName = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i;
+
+function isSafeAsset(file) {
+  return file.startsWith("assets/") && file.split("/").every(part =>
+    part !== "" && !/[<>:"\\|?*\x00-\x1f]|[. ]$/.test(part) && !deviceName.test(part)
+  );
 }
 
 async function prepareSite(args, text) {
@@ -31,24 +40,35 @@ async function prepareSite(args, text) {
 
   // Read every file from the resolved commit, even if the checkout has local edits.
   const assets = git("ls-tree", "-r", "--name-only", "-z", commit, "--", "assets/").toString().split("\0").filter(Boolean);
+  const directory = resolve(output);
+  const assetRoot = resolve(directory, "assets") + sep;
+  for (const file of assets) {
+    if (!isSafeAsset(file) || !resolve(directory, file).startsWith(assetRoot)) {
+      throw new Error(text.siteUnsafeAsset(JSON.stringify(file)));
+    }
+  }
+
   const files = new Map([...siteFiles, ...assets].map(file => [file, git("show", `${commit}:${file}`)]));
   const html = files.get("index.html").toString();
   if (!html.includes(buildMarker)) throw new Error(text.siteMissingBuildInfo);
   const buildInfo = `<span id="build-info" hidden data-commit="${shortCommit}" data-tag="${escapeAttribute(tag)}" data-release="${escapeAttribute(release)}"></span>`;
   files.set("index.html", html.replace(buildMarker, () => buildInfo));
 
-  const directory = resolve(output);
   await mkdir(directory);
   for (const [file, contents] of files) {
-    const destination = join(directory, file);
+    const destination = resolve(directory, file);
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, contents);
   }
 }
 
-const locale = process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG;
-const text = messagesFor(detectLanguage([locale].filter(Boolean), "en"));
-prepareSite(process.argv.slice(2), text).catch(error => {
-  process.stderr.write((error.stderr?.toString().trim() || error.message) + "\n");
-  process.exitCode = 1;
-});
+module.exports = { isSafeAsset };
+
+if (require.main === module) {
+  const locale = process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG;
+  const text = messagesFor(detectLanguage([locale].filter(Boolean), "en"));
+  prepareSite(process.argv.slice(2), text).catch(error => {
+    process.stderr.write((error.stderr?.toString().trim() || error.message) + "\n");
+    process.exitCode = 1;
+  });
+}

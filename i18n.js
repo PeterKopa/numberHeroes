@@ -166,6 +166,10 @@ const NumberHeroesLanguage = (() => {
       de: "Der ausgewählte Commit unterstützt die Versionsanzeige noch nicht.",
       en: "The selected commit does not support the build display yet.",
     },
+    siteUnsafeAsset: {
+      de: path => `Unsicherer Pfad unter assets/: ${path}`,
+      en: path => `Unsafe path under assets/: ${path}`,
+    },
     verifyResult: { de: "Ergebnis prüfen", en: "Check results" },
     github: { de: "Projekt auf GitHub", en: "Project on GitHub" },
     privacy: { de: "Datenschutz", en: "Privacy" },
