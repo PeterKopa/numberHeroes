@@ -51,10 +51,17 @@ test("mixes equal numbers of unique tasks per row and switches rows even between
           assert.equal(factors.length, count);
           assert.equal(new Set(factors).size, count);
         }
+        const compositions = new Set();
+        const totals = rows.map(() => 0);
         for (const round of rounds) {
           const roundCounts = rows.map(row => round.filter(task => task.row === row).length);
           assert.ok(Math.max(...roundCounts) - Math.min(...roundCounts) <= 1);
+          compositions.add(roundCounts.join(","));
+          roundCounts.forEach((value, index) => { totals[index] += value; });
+          assert.ok(Math.max(...totals) - Math.min(...totals) <= 1);
         }
+        assert.equal(compositions.size, count % size === 0 ? 1 : size,
+          `${size} tables, ${count} questions per round`);
       }
     }
   }

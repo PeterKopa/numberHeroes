@@ -61,10 +61,14 @@ const NumberHeroes = (() => {
     const used = new Map(rows.map(row => [row, 0]));
     const rounds = [];
     let previousLast = null;
+    let cycleOffset = 0;
     for (let roundIndex = 0; roundIndex < order.length; roundIndex++) {
       const counts = new Map(order.map(row => [row, base]));
+      const shift = (roundIndex * extras) % order.length;
+      // Start each new rotation one row later to avoid repeating the same extra groups.
+      if (roundIndex > 0 && shift === 0) cycleOffset++;
       for (let offset = 0; offset < extras; offset++) {
-        const row = order[(roundIndex * extras + offset) % order.length];
+        const row = order[(shift + cycleOffset + offset) % order.length];
         counts.set(row, counts.get(row) + 1);
       }
       const sequence = arrangeMixedRound(counts, count, previousLast, random);
