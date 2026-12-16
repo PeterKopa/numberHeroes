@@ -252,6 +252,17 @@ const NumberHeroes = (() => {
     return [...cards.values()];
   }
 
+  function finishTraining(training, currentRound, now) {
+    currentRound.abort(now);
+    if (!training.log.includes(currentRound)) training.log.push(currentRound);
+    if (currentRound.mode === "practice") return training;
+    for (const round of training.rounds.slice(training.index + 1)) {
+      round.abort(now);
+      if (!training.log.includes(round)) training.log.push(round);
+    }
+    return training;
+  }
+
   function makeReport(date, config, rounds, now) {
     const summaries = rounds.map(round => round.summary(now));
     const totals = { correct: 0, wrong: 0, shown: 0, unseen: 0 };
@@ -377,7 +388,7 @@ const NumberHeroes = (() => {
 
   return {
     ROWS, Round, makeQuestions, makeMixedRounds, transferQuestion, rankRaces,
-    isTrainingRound, podiumPlaces, rankingsByRow, practiceQuestions, practiceCards, makeReport, roundName, markdown, csv,
+    isTrainingRound, finishTraining, podiumPlaces, rankingsByRow, practiceQuestions, practiceCards, makeReport, roundName, markdown, csv,
   };
 })();
 

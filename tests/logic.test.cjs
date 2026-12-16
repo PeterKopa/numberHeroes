@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   ROWS, Round, makeQuestions, makeMixedRounds, transferQuestion, rankRaces, practiceQuestions, makeReport, markdown, csv,
-  podiumPlaces, practiceCards,
+  podiumPlaces, practiceCards, finishTraining,
 } = require("../logic.js");
 
 const questions = [
@@ -324,6 +324,37 @@ test("aborted mixed rounds with correct answers are excluded from the ranking", 
   assert.equal(report.totals.correct, 2);
   assert.deepEqual(report.ranking, []);
   assert.deepEqual(podiumPlaces(report), []);
+});
+
+test("ending training records an unstarted bonus or practice round and aborts remaining rounds", () => {
+  const complete = (row, start) => {
+    const round = new Round({ questions, row, limitSeconds: 30 });
+    round.start(start);
+    for (const [index, value] of ["6", "14", "18", "10"].entries()) {
+      round.submit(value, start + (index + 1) * 100);
+    }
+    return round;
+  };
+  const first = complete(2, 0);
+  const second = new Round({ questions, row: 3, limitSeconds: 30 });
+  const training = { index: 0, log: [first], rounds: [first, second] };
+  const bonus = new Round({ questions: [transferQuestion(0)], mode: "transfer" });
+  finishTraining(training, bonus, 5000);
+  assert.deepEqual(training.log.map(round => `${round.mode}:${round.status}`), [
+    "race:complete", "transfer:aborted", "race:aborted",
+  ]);
+  assert.equal(training.log[2], second);
+  finishTraining(training, bonus, 6000);
+  assert.equal(training.log.length, 3);
+
+  const completed = complete(3, 10_000);
+  const finished = { index: 1, log: [first, completed], rounds: [first, completed] };
+  const practice = new Round({ questions: [{ left: 2, right: 3, expected: 6 }], mode: "practice" });
+  finishTraining(finished, practice, 20_000);
+  assert.deepEqual(finished.log.map(round => `${round.mode}:${round.status}`), [
+    "race:complete", "race:complete", "practice:aborted",
+  ]);
+  assert.equal(finished.log[1], completed);
 });
 
 test("mixed Markdown includes a row column for each task", () => {

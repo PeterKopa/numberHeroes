@@ -2,7 +2,7 @@
 
 const {
   ROWS, Round, makeQuestions, makeMixedRounds, transferQuestion,
-  isTrainingRound, makeReport, podiumPlaces, rankingsByRow, practiceCards, roundName, markdown, csv,
+  isTrainingRound, finishTraining, makeReport, podiumPlaces, rankingsByRow, practiceCards, roundName, markdown, csv,
 } = NumberHeroes;
 const { detectLanguage, languageNames, messagesFor } = NumberHeroesLanguage;
 const HEROES = ["Flocke", "Funke", "Hoppel", "Moos", "Knopf", "Rudi", "Platsch", "Pinsel"];
@@ -337,14 +337,7 @@ function afterRound() {
 
 function endTraining() {
   clearInterval(timerId);
-  const now = clock();
-  currentRound.abort(now);
-  if (currentRound.mode !== "practice") {
-    for (const round of training.rounds.slice(training.index + 1)) {
-      round.abort(now);
-      training.log.push(round);
-    }
-  }
+  finishTraining(training, currentRound, clock());
   showReport();
 }
 
