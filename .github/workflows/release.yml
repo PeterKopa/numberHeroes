@@ -51,11 +51,24 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check for an existing release ZIP
+        id: asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: |
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" \
+            --jq '.[] | select(.name == "numberheroes-site.zip" and .state == "uploaded") | .name')
+          if [ -z "$existing" ]; then
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.asset.outputs.upload == 'true'
         with:
           name: numberheroes-site
           path: ${{ runner.temp }}/release-assets
       - name: Attach ZIP to release
+        if: steps.asset.outputs.upload == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload --repo "$GITHUB_REPOSITORY" -- "$RELEASE_TAG" "$RUNNER_TEMP/release-assets/numberheroes-site.zip"
