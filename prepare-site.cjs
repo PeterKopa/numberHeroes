@@ -22,8 +22,12 @@ async function prepareSite(args, text) {
   const commit = git("rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`).toString().trim();
   const shortCommit = git("rev-parse", "--short", commit).toString().trim();
   const description = git("describe", "--tags", "--match", "v[0-9]*", "--long", "--always", commit).toString().trim();
-  const [, tag = "", distance] = description.match(/^(.*)-(\d+)-g[0-9a-f]+$/) || [];
-  const release = distance === "0" ? tag.slice(1) : "";
+  const [, nearestTag = "", distance] = description.match(/^(.*)-(\d+)-g[0-9a-f]+$/) || [];
+  const resolvedRef = git("rev-parse", "--symbolic-full-name", "--verify", "--end-of-options", ref).toString().trim();
+  const [, requestedTag] = resolvedRef.match(/^refs\/tags\/(v[0-9].*)$/) || [];
+  const tag = requestedTag || nearestTag;
+  const isRelease = Boolean(requestedTag) || distance === "0";
+  const release = isRelease ? tag.slice(1) : "";
 
   // Read every file from the resolved commit, even if the checkout has local edits.
   const assets = git("ls-tree", "-r", "--name-only", "-z", commit, "--", "assets/").toString().split("\0").filter(Boolean);
