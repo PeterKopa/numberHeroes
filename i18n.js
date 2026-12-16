@@ -168,7 +168,7 @@ const NumberHeroesLanguage = (() => {
     },
     siteUnsafeAsset: {
       de: path => `Unsicherer Pfad unter assets/: ${path}`,
-      en: path => `Unsafe asset path: ${path}`,
+      en: path => `Unsafe path under assets/: ${path}`,
     },
     verifyResult: { de: "Ergebnis prüfen", en: "Check results" },
     github: { de: "Projekt auf GitHub", en: "Project on GitHub" },
