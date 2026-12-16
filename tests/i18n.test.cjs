@@ -15,6 +15,17 @@ test("the browser defaults to its first supported language, with German as the f
   assert.equal(detectLanguage([], "en"), "en");
 });
 
+test("the footer formats release and build labels in both languages", () => {
+  const german = messagesFor("de");
+  const english = messagesFor("en");
+  assert.equal(german.buildVersion("1.2.3"), "Version 1.2.3");
+  assert.equal(english.buildVersion("1.2.3"), "Version 1.2.3");
+  assert.equal(german.buildCommit("abcdef0", ""), "Build abcdef0");
+  assert.equal(english.buildCommit("abcdef0", ""), "Build abcdef0");
+  assert.equal(german.buildCommit("abcdef0", "v1.2.3"), "Build abcdef0 · letzter Tag: v1.2.3");
+  assert.equal(english.buildCommit("abcdef0", "v1.2.3"), "Build abcdef0 · last tag: v1.2.3");
+});
+
 test("English Markdown and CSV localize the report without changing checksum verification", async () => {
   const config = { mode: "race", rows: [3], questionCount: 4, limitSeconds: 30, transfer: false };
   const round = new Round({ questions: makeQuestions(3, 4), row: 3, limitSeconds: 30 });
