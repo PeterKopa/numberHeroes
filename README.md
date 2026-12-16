@@ -22,6 +22,16 @@ Am Ende siehst du deine stärksten Reihen auf dem Siegerpodest. Unter **Noch mal
 
 Lade das Repository als ZIP herunter, entpacke es und öffne `index.html` im Browser.
 
+### Online-Version aktualisieren
+
+Führe in einem Git-Klon nach `git fetch origin --tags` diesen Befehl aus:
+
+```sh
+node prepare-site.cjs origin/main ../numberheroes-site
+```
+
+Der Zielordner darf noch nicht existieren. Prüfe dort `index.html` und veröffentliche den Inhalt des Ordners über die bestehende ChatGPT Site. Der Footer zeigt die Version bei einem exakt passenden `v`-Tag, sonst den Commit und, falls vorhanden, den letzten erreichbaren Versions-Tag. Du kannst statt `origin/main` auch einen anderen Branch, Tag oder Commit mit dieser Funktion wählen. Ein Push auf GitHub aktualisiert die ChatGPT Site nicht.
+
 ### Ergebnis teilen und prüfen
 
 Unter **Ergebnis teilen** kannst du dein Rennen als Markdown, JSON oder CSV kopieren oder speichern. Füge das vollständige Ergebnis unter **Ergebnis prüfen** ein, um die Prüfsumme zu kontrollieren.
@@ -57,6 +67,16 @@ At the end, your strongest tables appear on the podium. Choose **Practise again*
 ### Play offline
 
 Download the repository as a ZIP file, extract it, and open `index.html` in your browser.
+
+### Update the published site
+
+In a Git clone, run `git fetch origin --tags`, then:
+
+```sh
+node prepare-site.cjs origin/main ../numberheroes-site
+```
+
+The output directory must not already exist. Check its `index.html` and publish the directory contents through the existing ChatGPT Site. The footer shows the version when a `v` tag points to the exact commit; otherwise it shows the commit and the nearest reachable version tag, if one exists. You can use another branch, tag, or commit that supports this feature instead of `origin/main`. Pushing to GitHub does not update the ChatGPT Site.
 
 ### Share and check results
 

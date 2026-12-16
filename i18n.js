@@ -150,6 +150,22 @@ const NumberHeroesLanguage = (() => {
     download: { de: "Herunterladen", en: "Download" },
     copyLabel: { de: "Bericht zum manuellen Kopieren", en: "Report for manual copying" },
     offline: { de: "Auch offline spielbar · Ohne Konto", en: "Works offline · No account needed" },
+    buildVersion: {
+      de: version => `Version ${version}`,
+      en: version => `Version ${version}`,
+    },
+    buildCommit: {
+      de: (commit, tag) => tag ? `Build ${commit} · letzter Tag: ${tag}` : `Build ${commit}`,
+      en: (commit, tag) => tag ? `Build ${commit} · last tag: ${tag}` : `Build ${commit}`,
+    },
+    siteUsage: {
+      de: "Aufruf: node prepare-site.cjs <Git-Ref> <neuer Zielordner>",
+      en: "Usage: node prepare-site.cjs <Git ref> <new output directory>",
+    },
+    siteMissingBuildInfo: {
+      de: "Der ausgewählte Commit unterstützt die Versionsanzeige noch nicht.",
+      en: "The selected commit does not support the build display yet.",
+    },
     verifyResult: { de: "Ergebnis prüfen", en: "Check results" },
     github: { de: "Projekt auf GitHub", en: "Project on GitHub" },
     privacy: { de: "Datenschutz", en: "Privacy" },
