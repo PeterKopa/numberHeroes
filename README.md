@@ -20,7 +20,19 @@ Am Ende siehst du deine stärksten Reihen auf dem Siegerpodest. Unter **Noch mal
 
 ### Offline spielen
 
-Lade das Repository als ZIP herunter, entpacke es und öffne `index.html` im Browser.
+Lade `numberheroes-site.zip` unter [GitHub Releases](https://github.com/PeterKopa/numberHeroes/releases) herunter, entpacke es und öffne `index.html` im Browser. Bei älteren Releases ohne dieses ZIP kannst du stattdessen den Quellcode herunterladen und genauso öffnen.
+
+### Online-Version aktualisieren
+
+Sobald ein GitHub-Release veröffentlicht wird, hängt GitHub Actions die spielbare Kopie als `numberheroes-site.zip` an. Bei einem Versions-Tag wie `v1.1.0` zeigt ihr Footer `Version 1.1.0`. Entpacke das ZIP, prüfe `index.html` und veröffentliche den Inhalt des Ordners über die bestehende ChatGPT Site.
+
+Für einen Stand ohne Release kannst du die Kopie in einem Git-Klon auch lokal vorbereiten:
+
+```sh
+node prepare-site.cjs origin/main ../numberheroes-site
+```
+
+Der Zielordner darf noch nicht existieren. Bei einem ungetaggten Commit zeigt der Footer den Commit und, falls vorhanden, den letzten erreichbaren Versions-Tag.
 
 ### Ergebnis teilen und prüfen
 
@@ -54,7 +66,19 @@ At the end, your strongest tables appear on the podium. Choose **Practise again*
 
 ### Play offline
 
-Download the repository as a ZIP file, extract it, and open `index.html` in your browser.
+Download `numberheroes-site.zip` from [GitHub Releases](https://github.com/PeterKopa/numberHeroes/releases), extract it, and open `index.html` in your browser. For older releases without this ZIP, download the source code and open it the same way.
+
+### Update the published site
+
+When a GitHub release is published, GitHub Actions attaches the playable copy as `numberheroes-site.zip`. For a version tag such as `v1.1.0`, its footer shows `Version 1.1.0`. Extract the ZIP, check `index.html`, and publish the directory contents through the existing ChatGPT Site.
+
+To try a commit without a release, you can also prepare a copy locally from a Git clone:
+
+```sh
+node prepare-site.cjs origin/main ../numberheroes-site
+```
+
+The output directory must not already exist. For an untagged commit, the footer shows the commit and the nearest reachable version tag, if one exists.
 
 ### Share and check results
 

@@ -61,6 +61,12 @@ function changeLanguage(next) {
     const [key, detail] = element.dataset.i18n.split(".");
     element.textContent = detail ? text[key][detail] : text[key];
   }
+  const buildInfo = $("build-info");
+  const { commit, tag, release } = buildInfo.dataset;
+  if (commit) {
+    buildInfo.textContent = release ? text.buildVersion(release) : text.buildCommit(commit, tag);
+    buildInfo.hidden = false;
+  }
   for (const card of $("hero-grid").children) {
     card.querySelector(".hero-row").textContent = text.tableName(card.dataset.row);
   }
