@@ -245,7 +245,7 @@ const NumberHeroesLanguage = (() => {
           "Offen gezeigt", "Offen nicht gezeigt", "Platz in Gruppe", "Zeit für Platzwertung (ms)", "Rechnung",
           "Erwartet", "Antwort", "Aufgabenstatus", "Antwortzeit (ms)", "Zur Wiederholung vorgeschlagen",
         ],
-        yes: "ja", no: "nein", race: "Rennen", instructions: "KI-Prüfanleitung", checksum: "Prüfsumme",
+        yes: "ja", no: "nein", race: "Rennen", checksum: "Prüfsumme",
       },
       en: {
         title: "NumberHeroes – My Race", date: "Date", rows: "Tables", settings: "Settings",
@@ -270,7 +270,7 @@ const NumberHeroesLanguage = (() => {
           "Unanswered shown", "Unanswered not shown", "Place in group", "Ranking time (ms)", "Question",
           "Expected answer", "Your answer", "Question status", "Response time (ms)", "Suggested for practice",
         ],
-        yes: "yes", no: "no", race: "Race", instructions: "AI verification instructions", checksum: "Checksum",
+        yes: "yes", no: "no", race: "Race", checksum: "Checksum",
       },
     },
     reportUsage: {

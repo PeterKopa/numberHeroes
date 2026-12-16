@@ -475,16 +475,14 @@ const formats = {
       const body = markdown(data, locale);
       if (!proof) return body;
       const labels = messagesFor(locale).report;
-      return body + `\n## ${labels.instructions}\n\n${proof.instructions}\n\n${labels.checksum}: ${proof.checksum}\n`;
+      return body + `\n${labels.checksum}: ${proof.checksum}\n`;
     },
     extension: "md", mime: "text/markdown",
   },
   JSON: {
     render: (data, proof, locale) => {
       if (!proof) return JSON.stringify(data, null, 2);
-      const fields = locale === "en"
-        ? { verificationInstructions: proof.instructions, checksum: proof.checksum }
-        : { kiPruefanleitung: proof.instructions, pruefsumme: proof.checksum };
+      const fields = locale === "en" ? { checksum: proof.checksum } : { pruefsumme: proof.checksum };
       return JSON.stringify({ ...data, ...fields }, null, 2);
     },
     extension: "json", mime: "application/json",
@@ -506,10 +504,10 @@ async function updateReportText() {
   let contents;
   let status = "checksumReady";
   try {
-    const proof = { checksum: ReportProof.marker, instructions: ReportProof.instructionsFor(locale) };
+    const proof = { checksum: ReportProof.marker };
     contents = await ReportProof.seal(format.render(data, proof, locale));
   } catch {
-    const proof = { checksum: ReportProof.uncheckedMarker, instructions: ReportProof.instructionsFor(locale) };
+    const proof = { checksum: ReportProof.uncheckedMarker };
     contents = format.render(data, proof, locale);
     status = "checksumUnavailable";
   }
