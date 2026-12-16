@@ -24,11 +24,9 @@ Lade das Repository als ZIP herunter, entpacke es und öffne `index.html` im Bro
 
 ### Ergebnis teilen und prüfen
 
-Unter **Ergebnis teilen** kannst du dein Rennen als Markdown, JSON oder CSV kopieren oder speichern. Füge das vollständige Ergebnis unter **Ergebnis prüfen** ein, um die Prüfsumme zu kontrollieren.
+Unter **Ergebnis teilen** kannst du dein Rennen als Markdown, JSON oder CSV kopieren oder speichern. Füge den vollständigen Bericht unter **Ergebnis prüfen** ein. Die Prüfung zeigt, ob der eingefügte Text zur enthaltenen Prüfsumme passt.
 
 Im Terminal geht das mit `node verify-report.cjs mein-rennen.md`. Auf dem Mac prüfst du den kopierten Text mit `pbpaste | node verify-report.cjs`. Das Ergebnis erscheint auf Deutsch bei deutscher Terminalsprache oder mit `--lang=de`, sonst auf Englisch.
-
-Die Prüfung zeigt, ob der Berichtstext zur enthaltenen Prüfsumme passt. Nach einer Änderung lässt sich die Prüfsumme neu berechnen. Eine Übereinstimmung belegt daher weder, dass der Bericht seit dem Export unverändert ist, noch dass der Spielverlauf echt ist. Berichte enthalten keine Anweisungen an KI-Prüfer; die Prüfung erfolgt über die Web-App oder `verify-report.cjs`.
 
 ### Datenschutz
 
@@ -60,11 +58,9 @@ Download the repository as a ZIP file, extract it, and open `index.html` in your
 
 ### Share and check results
 
-Under **Share results**, copy or save your results as Markdown, JSON, or CSV. Paste the full results under **Check results** to verify the checksum.
+Under **Share results**, copy or save your results as Markdown, JSON, or CSV. Paste the full report under **Check results** to see whether the pasted text matches the included checksum.
 
 In the terminal, run `node verify-report.cjs my-race.md`. On a Mac, check copied results with `pbpaste | node verify-report.cjs`. The verdict is printed in German for a German terminal language or with `--lang=de`, and in English otherwise.
-
-Verification shows whether the report text matches the included checksum. The checksum can be recalculated after an edit, so a match proves neither that the report is unchanged since export nor that the game was played as reported. Reports do not contain instructions for AI checkers; verify them with the web app or `verify-report.cjs`.
 
 ### Privacy
 
