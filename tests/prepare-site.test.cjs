@@ -70,6 +70,9 @@ test("prepares site files and footer metadata from the selected commit", async t
     await readFile(join(directory, "build", "assets", "hero-2.png")),
     await readFile(join(repo, "assets", "hero-2.png")),
   );
+  for (const name of ["hero-add.svg", "hero-subtract.svg"]) {
+    assert.deepEqual(await readFile(join(directory, "build", "assets", name)), await readFile(join(repo, "assets", name)));
+  }
   assert.equal(await readFile(join(directory, "build", "assets", "nested", "sample.txt"), "utf8"), "Nested asset");
 
   // Build trees directly so even Windows never needs to check out the test names.

@@ -17,7 +17,7 @@ const config = { rows: [2], questionCount: 4, limitSeconds: 30, transfer: false 
 
 test("creates exact, unique and reproducibly shuffled tasks from factors 2–9", () => {
   for (const row of ROWS) {
-    for (const count of [4, 5]) {
+    for (const count of [4, 5, 6, 7, 8]) {
       for (const random of [() => 0, () => 0.99]) {
         const tasks = makeQuestions(row, count, random);
         const factors = tasks.map(task => task.left === row ? task.right : task.left);
@@ -33,13 +33,13 @@ test("creates exact, unique and reproducibly shuffled tasks from factors 2–9",
     }
   }
   assert.throws(() => makeQuestions(1, 4), RangeError);
-  assert.throws(() => makeQuestions(2, 6), RangeError);
+  assert.throws(() => makeQuestions(2, 9), RangeError);
 });
 
 test("mixes equal numbers of unique tasks per row and switches rows even between rounds", () => {
   for (let size = 2; size <= ROWS.length; size++) {
     const rows = ROWS.slice(-size);
-    for (const count of [4, 5]) {
+    for (const count of [4, 5, 6, 7, 8]) {
       for (const random of [() => 0, () => 0.99]) {
         const rounds = makeMixedRounds(rows, count, random);
         assert.equal(rounds.length, size);
@@ -222,7 +222,7 @@ test("Markdown, JSON and CSV keep settings, pauses, outcomes and missing values"
   round.abort(3300);
   const report = makeReport(date, config, [round], 4000);
   assert.deepEqual(report.totals, { correct: 1, wrong: 1, shown: 1, unseen: 1 });
-  assert.deepEqual(report.review, questions.slice(1, 3));
+  assert.deepEqual(report.review, questions.slice(1, 3).map(task => ({ ...task, operator: "multiply", group: 2, row: 2 })));
 
   const md = markdown(report);
   assert.match(md, /2026-03-05T12:15:00\.000Z/);
@@ -234,15 +234,15 @@ test("Markdown, JSON and CSV keep settings, pauses, outcomes and missing values"
   assert.match(md, /\| 2 × 5 \| 10 \| — \| Offen \(nicht gezeigt\) \| — \|/);
 
   const json = JSON.parse(JSON.stringify(report));
-  assert.deepEqual(json.config, config);
+  assert.deepEqual(json.config, { ...config, mode: "race", operations: ["multiply"], groups: [2], negative: false });
   assert.equal(json.rounds[0].tasks[3].responseMs, null);
   assert.equal(json.rounds[0].tasks[3].answer, null);
   const lines = csv(report).trimEnd().split("\r\n");
   assert.equal(lines.length, 5);
   assert.match(lines[1], /"\[\{""afterActiveMs"":1500,""durationMs"":800\}\]"/);
-  assert.match(lines[1], /,2 × 3,6,6,Richtig,1000,nein$/);
-  assert.match(lines[3], /,2 × 9,18,,Offen \(gezeigt\),200,ja$/);
-  assert.match(lines[4], /,2 × 5,10,,Offen \(nicht gezeigt\),,nein$/);
+  assert.match(lines[1], /,2 × 3,6,6,Richtig,1000,nein,multiply,2,nein,multiply,2$/);
+  assert.match(lines[3], /,2 × 9,18,,Offen \(gezeigt\),200,ja,multiply,2,nein,multiply,2$/);
+  assert.match(lines[4], /,2 × 5,10,,Offen \(nicht gezeigt\),,nein,multiply,2,nein,multiply,2$/);
 });
 
 test("mixed reports keep per-row totals, timeouts, practice tasks and row identifiers in export", () => {
@@ -262,11 +262,11 @@ test("mixed reports keep per-row totals, timeouts, practice tasks and row identi
   assert.deepEqual(report.rowResults, rows.map(row => ({
     row, correct: 0, wrong: Number(row === wrongRow), shown: Number(row !== wrongRow), unseen: 3, correctResponseMs: null,
   })));
-  assert.deepEqual(report.review, first.tasks.slice(0, 2).map(({ left, right, expected }) => ({ left, right, expected })));
+  assert.deepEqual(report.review, first.tasks.slice(0, 2).map(({ left, right, expected, row }) => ({ left, right, expected, row, group: row, operator: "multiply" })));
   assert.equal(report.rounds[1].roundNumber, 2);
   assert.equal(report.rounds[1].status, "aborted");
   assert.equal(report.rounds[0].activeMs, 10_000);
-  assert.match(markdown(report), /## Ergebnisse nach Reihen/);
+  assert.match(markdown(report), /## Ergebnisse nach Gruppen/);
   assert.match(markdown(report), /## Gemischte Runde 2/);
   assert.match(csv(report), /Aufgaben pro Runde/);
   assert.match(csv(report), new RegExp(`,1,Gemischt,${wrongRow},Zeit abgelaufen,`));
@@ -315,7 +315,7 @@ test("equal mixed scores are ranked by time spent on correct answers, excluding 
     [1, [3, 4]], [3, [2]],
   ]);
   assert.match(markdown(report), /\| 1 \| 3er \| 4 \| 0 \| 0 \| 0 \| 1600 \|/);
-  assert.ok(csv(report).split("\r\n").some(line => line.endsWith(",1,1600,2 × 3,6,6,Richtig,400,nein")));
+  assert.ok(csv(report).split("\r\n").some(line => line.endsWith(",1,1600,2 × 3,6,6,Richtig,400,nein,multiply,2 3 4 5,nein,multiply,3")));
   assert.equal(report.rounds[0].pausedMs, 45_000);
 });
 
@@ -402,7 +402,7 @@ test("mixed Markdown includes a row column for each task", () => {
   const practice = new Round({ questions: [{ left: 7, right: 3, expected: 21 }], mode: "practice" });
   const report = makeReport(date, { ...config, rows, mode: "mixed", limitSeconds: 30, transfer: true }, [first, second, transfer, practice], 33_000);
   const md = markdown(report);
-  assert.match(md, /\| Reihe \| Rechnung \|/);
+  assert.match(md, /\| Rechenart \| Gruppe \| Rechnung \|/);
   assert.match(md, /## Größere Aufgaben/);
   const taskRow = first.tasks[0];
   assert.match(md, new RegExp(`\\| ${taskRow.row}er \\| ${taskRow.left} × ${taskRow.right} \\|`));
