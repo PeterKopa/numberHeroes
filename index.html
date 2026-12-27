@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
-  <meta name="description" content="Übe das kleine Einmaleins beim winterlichen Figurenrennen.">
-  <title>NumberHeroes – Einmaleins-Rennen</title>
+  <meta name="description" content="Übe die vier Grundrechenarten beim winterlichen Figurenrennen.">
+  <title>NumberHeroes – Rechenrennen</title>
   <link rel="icon" href="assets/hero-2.png" type="image/png">
   <link rel="stylesheet" href="style.css">
   <script defer src="i18n.js"></script>
@@ -30,44 +30,57 @@
       <div class="welcome">
         <div class="welcome-art" aria-hidden="true"></div>
         <div class="welcome-copy">
-          <h1 id="welcome-title"><span data-i18n="welcomeIntro">Das kleine</span><br><span data-i18n="welcomeRace">Einmaleins-Rennen</span></h1>
-          <p data-i18n="welcomeCopy">Wähle deine Zahlenreihen und bring die Winterhelden mit richtigen Antworten ins Ziel.</p>
+          <h1 id="welcome-title"><span data-i18n="welcomeIntro">Das kleine</span><br><span data-i18n="welcomeRace">Rechenrennen</span></h1>
+          <p data-i18n="welcomeCopy">Wähle deine Rechenarten und bring die Winterhelden mit richtigen Antworten ins Ziel.</p>
         </div>
       </div>
 
       <form class="setup-grid" id="setup-form">
-        <fieldset class="panel row-panel">
-          <legend class="sr-only" data-i18n="tables">Zahlenreihen</legend>
-          <div class="panel-heading">
-            <div>
-              <h2 data-i18n="chooseTables">Wähle deine Reihen</h2>
-              <p data-i18n="tableHeroes">Jede Reihe hat eine eigene Figur.</p>
+        <div class="choices">
+          <fieldset class="panel">
+            <legend class="sr-only" data-i18n="operations"></legend>
+            <h2 data-i18n="operations"></h2>
+            <div class="operation-grid">
+              <label><input type="checkbox" name="operation" value="multiply" checked><span data-i18n="operation.multiply"></span></label>
+              <label><input type="checkbox" name="operation" value="divide"><span data-i18n="operation.divide"></span></label>
+              <label><input type="checkbox" name="operation" value="add"><span data-i18n="operation.add"></span></label>
+              <label><input type="checkbox" name="operation" value="subtract"><span data-i18n="operation.subtract"></span></label>
             </div>
-            <button type="button" class="button button-quiet" id="toggle-rows">Alle abwählen</button>
-          </div>
-          <div class="hero-grid" id="hero-grid"></div>
-        </fieldset>
-
+            <label class="transfer-setting"><input type="checkbox" id="negative"><span data-i18n="negative"></span></label>
+          </fieldset>
+          <fieldset class="panel row-panel" id="rows">
+            <legend class="sr-only" data-i18n="tables">Zahlenreihen</legend>
+            <div class="panel-heading">
+              <div>
+                <h2 data-i18n="chooseTables">Wähle deine Reihen</h2>
+                <p data-i18n="tableHeroes">Jede Reihe hat eine eigene Figur.</p>
+              </div>
+              <button type="button" class="button button-quiet" id="toggle-rows">Alle abwählen</button>
+            </div>
+            <div class="hero-grid" id="hero-grid"></div>
+          </fieldset>
+        </div>
         <div class="panel settings-panel">
           <h2 data-i18n="settings">Runde einstellen</h2>
           <fieldset class="setting" aria-describedby="mode-hint">
             <legend data-i18n="gameMode">Spielmodus</legend>
             <div class="options">
-              <label><input type="radio" name="mode" value="race" checked><span data-i18n="mode.race">Reihe für Reihe</span></label>
+              <label><input type="radio" name="mode" value="race" checked><span data-i18n="mode.race">Gruppe für Gruppe</span></label>
               <label><input type="radio" name="mode" value="mixed" id="mode-mixed"><span data-i18n="mode.mixed">Gemischt</span></label>
             </div>
-            <p class="mode-hint" id="mode-hint" data-i18n="modeHint">Gemischt wechselt nach jeder Aufgabe die Reihe.</p>
-          </fieldset>
-          <fieldset class="setting">
-            <legend id="count-label">Aufgaben pro Reihe</legend>
-            <div class="options">
-              <label><input type="radio" name="count" value="4"><span id="count-option-4">4 Aufgaben</span></label>
-              <label><input type="radio" name="count" value="5" checked><span id="count-option-5">5 Aufgaben</span></label>
-            </div>
+            <p class="mode-hint" id="mode-hint" data-i18n="modeHint">Gemischt wechselt nach jeder Aufgabe die Gruppe.</p>
           </fieldset>
           <div class="setting">
             <div class="slider-label">
-              <label for="limit" id="limit-label">Zeit pro Reihe</label>
+              <label for="count" id="count-label"></label>
+              <output for="count" id="count-output"></output>
+            </div>
+            <input id="count" name="count" type="range" min="4" max="8" step="1" value="5">
+            <div class="bounds" aria-hidden="true"><span>4</span><span>8</span></div>
+          </div>
+          <div class="setting">
+            <div class="slider-label">
+              <label for="limit" id="limit-label">Zeit pro Gruppe</label>
               <output for="limit" id="limit-output">60 Sek.</output>
             </div>
             <input id="limit" type="range" min="10" max="120" value="60">
@@ -111,7 +124,8 @@
             <form id="answer-form" novalidate>
               <label for="answer" id="equation"></label>
               <div class="answer-controls">
-                <input id="answer" inputmode="numeric" pattern="[0-9]+" maxlength="12" autocomplete="off" enterkeyhint="done" aria-describedby="answer-error">
+                <button type="button" class="button button-quiet" id="sign" aria-pressed="false" hidden>−</button>
+                <input id="answer" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-describedby="answer-error">
                 <button type="submit" class="button button-primary">OK <span aria-hidden="true">↵</span></button>
               </div>
               <p id="answer-error" role="status"></p>
@@ -148,9 +162,9 @@
           <h2 id="podium-title" data-i18n="podiumTitle">Dein Siegerpodest</h2>
           <p class="muted" data-i18n="podiumRule">Bei gleich vielen richtigen Antworten entscheidet die Zeit.</p>
           <ol class="podium" id="podium" role="list"></ol>
-          <p class="muted" id="empty-podium" hidden data-i18n="emptyPodium">Hier landen deine stärksten Reihen, wenn du eine Runde mit richtigen Antworten beendest.</p>
+          <p class="muted" id="empty-podium" hidden data-i18n="emptyPodium">Hier landen deine stärksten Gruppen, wenn du eine Runde mit richtigen Antworten beendest.</p>
           <details class="ranking-details" id="ranking-details">
-            <summary id="ranking-title" data-i18n="allTables">Alle Reihen ansehen</summary>
+            <summary id="ranking-title" data-i18n="allTables">Alle Gruppen ansehen</summary>
             <p class="muted" id="ranking-explanation"></p>
             <div id="ranking"></div>
           </details>

@@ -191,7 +191,9 @@ fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
 .options label { position: relative; text-align: center; cursor: pointer; }
 .options span {
-  display: block;
+  display: grid;
+  place-items: center;
+  height: 100%;
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -509,3 +511,28 @@ dialog form { display: flex; justify-content: flex-end; }
   .site-footer { margin-top: 19px; }
 }
 @media (prefers-reduced-motion: reduce) { #runner { transition: none; } }
+
+.choices { display: grid; gap: 16px; min-width: 0; }
+.operation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.operation-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px;
+  border: 1px solid #ccdbe6;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.operation-grid label:has(:checked) { background: #e9f2fb; border-color: #7d9cbc; color: #1b4a75; }
+.operation-grid input { width: 18px; height: 18px; accent-color: var(--teal); flex: none; }
+.choices .transfer-setting { margin-bottom: 0; }
+#sign { min-width: 46px; min-height: 46px; font-size: 1.5rem; }
+#sign[aria-pressed="true"] { background: var(--teal); color: white; }
+#answer { min-width: 0; }
+@media (max-width: 480px) {
+  .operation-grid { font-size: .86rem; }
+  #equation { font-size: 8vw; }
+  .answer-controls { gap: 6px; }
+}

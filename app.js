@@ -1,7 +1,7 @@
 "use strict";
 
 const {
-  ROWS, Round, makeQuestions, makeMixedRounds, transferQuestion,
+  ROWS, Round, selection, makeRounds, equation, groupName, transferQuestion,
   isTrainingRound, finishTraining, makeReport, podiumPlaces, rankingsByRow, practiceCards, roundName, markdown, csv,
 } = NumberHeroes;
 const { detectLanguage, languageNames, messagesFor } = NumberHeroesLanguage;
@@ -29,7 +29,7 @@ function showStage(name) {
 }
 
 function heroImage(row) {
-  return `assets/hero-${row}.png`;
+  return `assets/hero-${row}.${ROWS.includes(row) ? "png" : "svg"}`;
 }
 
 function makeHeroCards() {
@@ -73,8 +73,8 @@ function changeLanguage(next) {
   for (const element of document.querySelectorAll("[data-message]")) {
     element.textContent = text[element.dataset.message];
   }
-  $("count-option-4").textContent = text.questions(4);
-  $("count-option-5").textContent = text.questions(5);
+  $("sign").setAttribute("aria-label", text.toggleSign);
+  updateCount();
   $("timer").setAttribute("aria-label", text.timeRemaining);
   updateMode();
   updateLimit();
@@ -100,17 +100,28 @@ function showMessage(id, key) {
 }
 
 function updateSelection() {
-  const count = $("setup-form").querySelectorAll('input[name="row"]:checked').length;
-  const mixed = $("mode-mixed").checked;
-  const minimum = mixed ? 2 : 1;
-  $("toggle-rows").textContent = count === ROWS.length ? text.clearAll : text.selectAll;
-  $("selection-count").textContent = count < minimum
-    ? (mixed ? text.selectTwo : text.selectOne)
-    : text.selected(count);
-  $("setup-start").disabled = count < minimum;
-  const transfer = $("transfer");
-  if (count < 2) transfer.checked = false;
-  transfer.disabled = count < 2;
+  const values = new FormData($("setup-form"));
+  const rows = values.getAll("row").map(Number);
+  const { config, error, usesRows, canTransfer } = selection({
+    rows, operations: values.getAll("operation"), mode: values.get("mode"),
+    questionCount: $("count").valueAsNumber, limitSeconds: $("limit").valueAsNumber,
+    negative: $("negative").checked, transfer: $("transfer").checked,
+  });
+  $("rows").hidden = !usesRows;
+  $("toggle-rows").textContent = rows.length === ROWS.length ? text.clearAll : text.selectAll;
+  $("selection-count").textContent = error ? text[error] : text.selected(config.groups.length);
+  $("setup-start").disabled = Boolean(error);
+  $("transfer").disabled = !canTransfer;
+  $("transfer").parentElement.hidden = !canTransfer;
+  if (!canTransfer) $("transfer").checked = false;
+  return error ? null : config;
+}
+
+function updateCount() {
+  const slider = $("count");
+  $("count-output").textContent = text.questions(slider.valueAsNumber);
+  slider.setAttribute("aria-valuetext", text.questions(slider.valueAsNumber));
+  slider.style.setProperty("--filled", (slider.valueAsNumber - 4) * 25 + "%");
 }
 
 function updateMode() {
@@ -132,21 +143,9 @@ function updateLimit() {
 
 function startTraining(event) {
   event.preventDefault();
-  const values = new FormData($("setup-form"));
-  const rows = values.getAll("row").map(Number);
-  const mode = values.get("mode");
-  if (rows.length < (mode === "mixed" ? 2 : 1)) return;
-  const config = {
-    mode, rows, questionCount: Number(values.get("count")), limitSeconds: Number($("limit").value),
-    transfer: $("transfer").checked,
-  };
-  const rounds = mode === "mixed"
-    ? makeMixedRounds(rows, config.questionCount).map((questions, index) => new Round({
-      mode, questions, roundNumber: index + 1, limitSeconds: config.limitSeconds,
-    }))
-    : rows.map(row => new Round({
-      questions: makeQuestions(row, config.questionCount), row, limitSeconds: config.limitSeconds,
-    }));
+  const config = updateSelection();
+  if (!config) return;
+  const rounds = makeRounds(config);
   training = {
     date: new Date().toISOString(), config, index: 0, log: [], rounds,
   };
@@ -166,7 +165,7 @@ function prepareRound(round) {
   $("transfer-skip").hidden = round.mode !== "transfer";
   $("race-track").hidden = !isTrainingRound(round);
   if (isTrainingRound(round)) {
-    $("runner").src = heroImage(round.tasks[0].row);
+    $("runner").src = heroImage(round.tasks[0].group);
     updateTrack();
   }
   showStage("ready");
@@ -192,7 +191,7 @@ function renderRoundHeading() {
   }
   const mixed = round.mode === "mixed";
   $("game-title").textContent = mixed ? text.mixedProgress(round.roundNumber, training.rounds.length) : roundName(round, language);
-  $("ready-title").textContent = mixed ? text.readyMixed : text.readyHero(HEROES[round.row - 2]);
+  $("ready-title").textContent = mixed ? text.readyMixed : text.readyHero(HEROES[round.row - 2] ?? groupName(round.row, language));
   $("ready-copy").textContent = `${text.questions(round.tasks.length)} · ${text.seconds(round.limitSeconds)}`;
   $("round-start").textContent = text.startRound;
 }
@@ -206,16 +205,18 @@ function updateTrack() {
 
 function renderQuestion() {
   const task = currentRound.tasks[currentRound.index];
-  if (currentRound.mode === "mixed") $("runner").src = heroImage(task.row);
+  if (currentRound.mode === "mixed") $("runner").src = heroImage(task.group);
   const question = text.questionNumber(currentRound.index + 1, currentRound.tasks.length);
   $("question-number").textContent = question;
-  $("equation").textContent = `${task.left} × ${task.right} = ?`;
-  $("answer").setAttribute("aria-label", text.answerLabel(task.left, task.right, question));
+  $("equation").textContent = equation(task, language) + " = ?";
+  $("answer").setAttribute("aria-label", text.answerLabel(equation(task, language, true), question));
 }
 
 function showQuestion() {
   renderQuestion();
   $("answer").value = "";
+  $("sign").hidden = !training.config.negative;
+  syncSign();
   $("answer").removeAttribute("aria-invalid");
   showMessage("answer-error");
   $("answer").focus();
@@ -315,7 +316,7 @@ function renderRoundResult() {
     const item = document.createElement("li");
     item.className = "result-" + task.status;
     const calculation = document.createElement("strong");
-    calculation.textContent = `${task.left} × ${task.right} = ${task.expected}`;
+    calculation.textContent = equation(task, language) + " = " + task.expected;
     const detail = document.createElement("span");
     detail.textContent = task.status === "wrong" ? text.yourAnswer(task.answer) : text.status[task.status];
     item.append(calculation, detail);
@@ -373,25 +374,19 @@ function showRowResults() {
     $("ranking-explanation").textContent = aborted && !report.ranking.length ? text.mixedAborted : text.mixedTime;
     const rankedRows = rankingsByRow(report.ranking);
     const rows = report.rowResults.map(entry => [
-      rankedRows.get(entry.row)?.rank ?? "—", text.tableShort(entry.row), entry.correct, entry.wrong,
+      rankedRows.get(entry.row)?.rank ?? "—", groupName(entry.row, language, true), entry.correct, entry.wrong,
       entry.shown + entry.unseen, displayTime(entry.correctResponseMs),
     ]);
     container.append(resultTable([text.place, text.table, text.status.correct, text.status.wrong, text.open, text.time], rows));
     return;
   }
   $("ranking-explanation").textContent = text.roundTime;
-  if (!report.ranking.length) {
-    container.textContent = text.unranked;
-    return;
-  }
-  for (const group of report.ranking) {
-    const rows = group.rows.map(entry => [
-      entry.rank, text.tableShort(entry.row), entry.correct, displayTime(entry.activeMs),
-    ]);
-    container.append(resultTable(
-      [text.place, text.table, text.status.correct, text.time], rows, text.tableQuestionCount(group.questionCount),
-    ));
-  }
+  const ranked = rankingsByRow(report.ranking);
+  const times = new Map(report.rounds.filter(round => round.mode === "race").map(round => [round.row, round.activeMs]));
+  const rows = [...report.rowResults].sort((a, b) => (ranked.get(a.row)?.rank ?? Infinity) - (ranked.get(b.row)?.rank ?? Infinity));
+  container.append(resultTable([text.place, text.table, text.status.correct, text.time], rows.map(entry => [
+    ranked.get(entry.row)?.rank ?? "—", groupName(entry.row, language, true), entry.correct, displayTime(times.get(entry.row)),
+  ]), text.tableQuestionCount(report.config.questionCount)));
 }
 
 function showPodium() {
@@ -416,7 +411,7 @@ function showPodium() {
       image.width = 64;
       image.height = 64;
       const name = document.createElement("strong");
-      name.textContent = text.tableName(row);
+      name.textContent = groupName(row, language);
       const score = document.createElement("span");
       score.textContent = text.tableScore(correct, questionCount);
       const time = document.createElement("span");
@@ -446,12 +441,12 @@ function showPractice() {
     icon.className = "practice-icon";
     icon.setAttribute("aria-hidden", "true");
     icon.textContent = icons[task.state];
-    const equation = document.createElement("strong");
-    equation.textContent = `${task.left} × ${task.right}` + (task.state === "solved" ? " = " + task.expected : "");
+    const calculation = document.createElement("strong");
+    calculation.textContent = equation(task, language) + (task.state === "solved" ? " = " + task.expected : "");
     const label = document.createElement("span");
     label.className = "practice-label";
     label.textContent = text.practiceState[task.state];
-    card.append(icon, equation, label);
+    card.append(icon, calculation, label);
     return card;
   }));
   const description = remaining ? text.practiceRemaining(remaining) : (cards.length ? text.allPractised : text.noPractice);
@@ -575,9 +570,22 @@ changeLanguage(detectLanguage(navigator.languages?.length ? navigator.languages 
 
 $("language").addEventListener("change", event => changeLanguage(event.target.value));
 $("rules-button").addEventListener("click", () => $("rules").showModal());
-$("hero-grid").addEventListener("change", updateSelection);
+function syncSign() {
+  $("sign").setAttribute("aria-pressed", String(/^[-−]/.test($("answer").value)));
+}
+
+$("answer").addEventListener("input", syncSign);
+$("sign").addEventListener("pointerdown", event => event.preventDefault());
+$("sign").addEventListener("click", () => {
+  const field = $("answer");
+  field.value = /^[-−]/.test(field.value) ? field.value.slice(1) : "-" + field.value;
+  syncSign();
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+});
+$("count").addEventListener("input", updateCount);
 $("setup-form").addEventListener("change", event => {
-  if (event.target.name === "mode") updateMode();
+  updateMode();
 });
 $("toggle-rows").addEventListener("click", () => {
   const checked = $("setup-form").querySelectorAll('input[name="row"]:checked').length;
@@ -617,7 +625,7 @@ $("new-training").addEventListener("click", () => {
 $("start-practice").addEventListener("click", () => {
   const questions = practiceCards(report)
     .filter(task => task.state !== "solved")
-    .map(({ left, right, expected }) => ({ left, right, expected }));
+    .map(({ state, ...question }) => question);
   if (!questions.length) return;
   const round = new Round({ mode: "practice", questions });
   selectScreen("game");

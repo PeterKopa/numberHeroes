@@ -18,16 +18,106 @@ const NumberHeroes = (() => {
     return shuffled;
   }
 
-  function makeQuestions(row, count, random = Math.random) {
-    if (!ROWS.includes(row) || ![4, 5].includes(count)) {
-      throw new RangeError("Expected a table from 2 to 9 and 4 or 5 questions.");
+  const OPERATIONS = ["multiply", "divide", "add", "subtract"];
+  const validCount = count => Number.isInteger(count) && count >= 4 && count <= 8;
+
+  function selection({ operations = ["multiply"], rows = [], mode = "race", questionCount = 5,
+    negative = false, limitSeconds = 60, transfer = false }) {
+    const usesRows = operations.some(op => op === "multiply" || op === "divide");
+    const activeRows = usesRows ? ROWS.filter(row => rows.includes(row)) : [];
+    const groups = [...activeRows, ...["add", "subtract"].filter(op => operations.includes(op))];
+    const canTransfer = operations.includes("multiply") && activeRows.length >= 2;
+    const config = { operations: [...operations], rows: activeRows, groups, mode, questionCount, limitSeconds,
+      negative, transfer: transfer && canTransfer };
+    let error = null;
+    if (!operations.length || operations.some(op => !OPERATIONS.includes(op))) error = "selectOperation";
+    else if (usesRows && !activeRows.length) error = "selectOne";
+    else if (mode === "mixed" && groups.length < 2) error = "selectTwo";
+    else if (!validCount(questionCount) || !Number.isInteger(limitSeconds) || limitSeconds < 10 || limitSeconds > 120 ||
+      !["race", "mixed"].includes(mode) || typeof negative !== "boolean") error = "invalidSettings";
+    return { config, error, usesRows, canTransfer };
+  }
+
+  function crossesTen(operator, left, right) {
+    const second = operator === "subtract" ? -right : right;
+    const a = Math.abs(left), b = Math.abs(second);
+    if (Math.sign(left) === Math.sign(second)) return a % 10 + b % 10 >= 10;
+    return Math.max(a, b) % 10 < Math.min(a, b) % 10;
+  }
+
+  // Build each finite pool once. Store only one order for commutative sums.
+  const pools = new Map();
+  function additiveQuestions(operator, count, negative, random) {
+    const key = operator + negative;
+    if (!pools.has(key)) {
+      const pool = { positive: [], negative: [] };
+      const min = negative ? -100 : 1;
+      for (let left = min; left <= 100; left++) {
+        for (let right = operator === "add" ? left : min; right <= 100; right++) {
+          if (!left || !right || !crossesTen(operator, left, right)) continue;
+          const expected = operator === "add" ? left + right : left - right;
+          if (expected > 100 || expected < (negative ? -100 : 0)) continue;
+          pool[expected < 0 ? "negative" : "positive"].push({ operator, group: operator, left, right, expected });
+        }
+      }
+      pools.set(key, pool);
     }
-    const factors = shuffle(ROWS, random).slice(0, count);
-    const startsOnLeft = random() < 0.5;
-    return factors.map((factor, index) => {
-      const rowIsOnLeft = (index % 2 === 0) === startsOnLeft;
-      return { ...(rowIsOnLeft ? problem(row, factor) : problem(factor, row)), row };
+    const pool = pools.get(key);
+    const negatives = negative ? Math.floor(count / 2) + (count % 2 && random() < 0.5 ? 1 : 0) : 0;
+    function sample(items, amount) {
+      const available = [...items];
+      return Array.from({ length: amount }, () => {
+        const [task] = available.splice(Math.floor(random() * available.length), 1);
+        if (operator === "add" && random() < 0.5) return { ...task, left: task.right, right: task.left };
+        return { ...task };
+      });
+    }
+    return shuffle([...sample(pool.positive, count - negatives), ...sample(pool.negative, negatives)], random);
+  }
+
+  function signPatterns(count, random) {
+    const positive = [[1, 1], [-1, -1]], negative = [[1, -1], [-1, 1]];
+    const all = [...positive, ...negative];
+    const extra = count === 6 ? [shuffle(positive, random)[0], shuffle(negative, random)[0]]
+      : shuffle(all, random).slice(0, count - 4);
+    return shuffle([...all, ...extra], random);
+  }
+
+  function makeQuestions(row, count, random = Math.random, { operations = ["multiply"], negative = false } = {}) {
+    if (!validCount(count)) throw new RangeError("Expected 4–8 questions.");
+    if (row === "add" || row === "subtract") return additiveQuestions(row, count, negative, random);
+    const types = shuffle(["multiply", "divide"].filter(op => operations.includes(op)), random);
+    if (!ROWS.includes(row) || !types.length) throw new RangeError("Expected a table and an operation.");
+    const operators = Array.from({ length: count }, (_, i) => types[i % types.length]);
+    const factors = shuffle(ROWS, random);
+    // Keep squares out of two-question sets so both directions are visible.
+    const square = factors.indexOf(row);
+    if (square < count && operators.filter(op => op === operators[square]).length === 2) {
+      [factors[square], factors[count]] = [factors[count], factors[square]];
+    }
+    const directions = new Map(types.map(op => [op, random() < 0.5]));
+    const signs = negative ? signPatterns(count, random) : [];
+    return operators.map((operator, i) => {
+      const forward = directions.get(operator);
+      directions.set(operator, !forward);
+      const [a, b] = forward ? [row, factors[i]] : [factors[i], row];
+      const [x, y] = signs[i] ?? [1, 1];
+      const division = operator === "divide";
+      const left = x * (division ? a * b : a);
+      const right = y * (division ? a : b);
+      return { operator, group: row, row, left, right, expected: division ? left / right : left * right };
     });
+  }
+
+  function makeRounds(settings, random = Math.random) {
+    const { config, error } = selection(settings);
+    if (error) throw new RangeError(error);
+    const { groups, mode, limitSeconds, questionCount } = config;
+    if (mode === "mixed") {
+      return makeMixedRounds(groups, questionCount, random, config).map((questions, i) =>
+        new Round({ questions, mode, limitSeconds, roundNumber: i + 1 }));
+    }
+    return groups.map(row => new Round({ row, limitSeconds, questions: makeQuestions(row, questionCount, random, config) }));
   }
 
   function arrangeMixedRound(counts, total, previousLast, random) {
@@ -50,11 +140,11 @@ const NumberHeroes = (() => {
     return sequence;
   }
 
-  function makeMixedRounds(rows, count, random = Math.random) {
+  function makeMixedRounds(rows, count, random = Math.random, config) {
     if (rows.length < 2 || new Set(rows).size !== rows.length) {
       throw new RangeError("Expected at least two different tables.");
     }
-    const questionsByRow = new Map(rows.map(row => [row, makeQuestions(row, count, random)]));
+    const questionsByRow = new Map(rows.map(row => [row, makeQuestions(row, count, random, config)]));
     const order = shuffle(rows, random);
     const base = Math.floor(count / order.length);
     const extras = count % order.length;
@@ -137,11 +227,12 @@ const NumberHeroes = (() => {
 
     submit(value, now) {
       this.tick(now);
-      if (this.status !== "running" || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+      value = String(value).trim().replace(/^−/, "-");
+      if (this.status !== "running" || !/^-?\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
         return false;
       }
       const task = this.tasks[this.index];
-      task.answer = Number(value);
+      task.answer = Number(value) || 0;
       task.status = task.answer === task.expected ? "correct" : "wrong";
       task.responseMs = Math.round(this.elapsed(now) - this.shownAt);
       this.index++;
@@ -214,7 +305,7 @@ const NumberHeroes = (() => {
   function rankRaces(rounds) {
     const groups = new Map();
     for (const round of rounds) {
-      if (round.mode !== "race" || !["complete", "timeout"].includes(round.status)) continue;
+      if (round.mode !== "race" || !round.counts.correct || !["complete", "timeout"].includes(round.status)) continue;
       const size = round.tasks.length;
       if (!groups.has(size)) groups.set(size, []);
       groups.get(size).push({ row: round.row, correct: round.counts.correct, activeMs: round.activeMs });
@@ -255,11 +346,13 @@ const NumberHeroes = (() => {
   }
 
   function taskRow(round, task) {
-    return task.row ?? round.row ?? task.left;
+    return task.group ?? task.row ?? round.row ?? task.left;
   }
 
   function combinationKey(task) {
-    return Math.min(task.left, task.right) + "×" + Math.max(task.left, task.right);
+    const { operator = "multiply", left, right } = task;
+    const swap = (operator === "add" || operator === "multiply") && left > right;
+    return JSON.stringify(swap ? [operator, right, left] : [operator, left, right]);
   }
 
   function practiceQuestions(rounds) {
@@ -269,7 +362,10 @@ const NumberHeroes = (() => {
       for (const task of round.tasks) {
         if (!["wrong", "shown"].includes(task.status)) continue;
         const key = combinationKey(task);
-        if (!combinations.has(key)) combinations.set(key, problem(task.left, task.right));
+        if (!combinations.has(key)) {
+          const { status, responseMs, answer, ...question } = task;
+          combinations.set(key, question);
+        }
       }
     }
     return [...combinations.values()];
@@ -300,9 +396,17 @@ const NumberHeroes = (() => {
   }
 
   function makeReport(date, config, rounds, now) {
+    config = selection(config).config;
     const summaries = rounds.map(round => round.summary(now));
+    for (const round of summaries.filter(isTrainingRound)) {
+      for (const task of round.tasks) {
+        task.operator ??= "multiply";
+        task.group = taskRow(round, task);
+        if (ROWS.includes(task.group)) task.row = task.group;
+      }
+    }
     const totals = { correct: 0, wrong: 0, shown: 0, unseen: 0 };
-    const resultsByRow = new Map(config.rows.map(row => [row, { row, ...totals, correctResponseMs: null }]));
+    const resultsByRow = new Map(config.groups.map(row => [row, { row, ...totals, correctResponseMs: null }]));
     for (const round of summaries.filter(isTrainingRound)) {
       for (const status of Object.keys(totals)) totals[status] += round.counts[status];
       for (const task of round.tasks) {
@@ -319,10 +423,21 @@ const NumberHeroes = (() => {
     };
   }
 
+  function groupName(group, language = "de", short = false) {
+    const text = messagesFor(language);
+    return text.groupNames[group] ?? (short ? text.tableShort(group) : text.tableName(group));
+  }
+
+  function equation({ operator = "multiply", left, right }, language = "de", spoken = false) {
+    const text = messagesFor(language);
+    const number = n => spoken && n < 0 ? text.spoken.negative + " " + Math.abs(n) : n;
+    return [number(left), (spoken ? text.spoken : text.symbols)[operator], number(right)].join(" ");
+  }
+
   function roundName(round, language = "de") {
     const text = messagesFor(language);
     if (round.mode === "mixed") return text.mixedRound(round.roundNumber);
-    return round.mode === "race" ? text.tableName(round.row) : text.mode[round.mode];
+    return round.mode === "race" ? groupName(round.row, language) : text.mode[round.mode];
   }
 
   function markdown(report, language = "de") {
@@ -336,7 +451,9 @@ const NumberHeroes = (() => {
       "# " + labels.title, "",
       "- " + labels.date + ": " + date,
       "- " + text.gameMode + ": " + text.mode[mixed ? "mixed" : "race"],
-      "- " + labels.rows + ": " + config.rows.join(", "),
+      "- " + text.operations + ": " + config.operations.map(op => text.operation[op]).join(", "),
+      "- " + text.groups + ": " + config.groups.map(group => groupName(group, language)).join(", "),
+      "- " + text.negative + ": " + (config.negative ? labels.yes : labels.no),
       "- " + labels.settings + ": " + labels.setup(config.questionCount, mixed, config.limitSeconds, config.transfer),
       "- " + (mixed ? labels.mixedTotals : labels.raceTotals) + ": " + labels.totals(totals), "",
     ];
@@ -346,7 +463,7 @@ const NumberHeroes = (() => {
       for (const entry of rowResults) {
         const rank = rankedRows.get(entry.row)?.rank ?? "—";
         lines.push(tableRow([
-          rank, text.tableShort(entry.row), entry.correct, entry.wrong, entry.shown, entry.unseen, entry.correctResponseMs ?? "—",
+          rank, groupName(entry.row, language, true), entry.correct, entry.wrong, entry.shown, entry.unseen, entry.correctResponseMs ?? "—",
         ]));
       }
       lines.push("");
@@ -356,12 +473,12 @@ const NumberHeroes = (() => {
       for (const group of ranking) {
         lines.push("### " + text.tableQuestionCount(group.questionCount), "", ...tableHeader(labels.rankingHeaders));
         for (const entry of group.rows) {
-          lines.push(tableRow([entry.rank, text.tableShort(entry.row), entry.correct, entry.activeMs]));
+          lines.push(tableRow([entry.rank, groupName(entry.row, language, true), entry.correct, entry.activeMs]));
         }
         lines.push("");
       }
     }
-    lines.push("## " + labels.review, "", review.map(task => task.left + " × " + task.right).join(", ") || labels.noReview, "");
+    lines.push("## " + labels.review, "", review.map(task => equation(task, language)).join(", ") || labels.noReview, "");
     for (const round of rounds) {
       lines.push("## " + roundName(round, language), "", "- " + labels.status + ": " + text.status[round.status],
         "- " + labels.limit + ": " + (round.limitSeconds === null ? labels.noLimit : round.limitSeconds + " s"),
@@ -371,12 +488,12 @@ const NumberHeroes = (() => {
       for (const pause of round.pauses) {
         lines.push("  - " + labels.pauseDetail(pause.afterActiveMs, pause.durationMs));
       }
-      lines.push("", ...tableHeader(mixed ? labels.taskHeadersMixed : labels.taskHeaders));
+      lines.push("", ...tableHeader([text.operator, ...labels.taskHeadersMixed]));
       for (const task of round.tasks) {
         const cells = [
-          `${task.left} × ${task.right}`, task.expected, task.answer ?? "—", text.status[task.status], task.responseMs ?? "—",
+          equation(task, language), task.expected, task.answer ?? "—", text.status[task.status], task.responseMs ?? "—",
         ];
-        if (mixed) cells.unshift(isTrainingRound(round) ? text.tableShort(taskRow(round, task)) : "—");
+        cells.unshift(text.operation[task.operator ?? "multiply"], task.group == null ? "—" : groupName(task.group, language, true));
         lines.push(tableRow(cells));
       }
       lines.push("");
@@ -388,7 +505,7 @@ const NumberHeroes = (() => {
     const text = messagesFor(language);
     const labels = text.report;
     const mixed = report.config.mode === "mixed";
-    const rows = [labels.csvHeaders(mixed)];
+    const rows = [[...labels.csvHeaders(mixed), text.operations, text.groups, text.negative, text.operator, text.groupId]];
     const review = new Set(report.review.map(combinationKey));
     const rankedRows = rankingsByRow(report.ranking);
     report.rounds.forEach((round, index) => {
@@ -404,8 +521,10 @@ const NumberHeroes = (() => {
           round.limitSeconds, round.activeMs, round.pauses.length, round.pausedMs, JSON.stringify(round.pauses),
           round.counts.correct, round.counts.wrong, round.counts.shown, round.counts.unseen,
           ranking?.rank, ranking?.correctResponseMs ?? ranking?.activeMs,
-          task.left + " × " + task.right, task.expected, task.answer, text.status[task.status], task.responseMs,
+          equation(task, language), task.expected, task.answer, text.status[task.status], task.responseMs,
           suggested ? labels.yes : labels.no,
+          report.config.operations.join(" "), report.config.groups.join(" "), report.config.negative ? labels.yes : labels.no,
+          task.operator ?? "multiply", task.group,
         ]);
       }
     });
@@ -423,7 +542,7 @@ const NumberHeroes = (() => {
   }
 
   return {
-    ROWS, Round, makeQuestions, makeMixedRounds, transferQuestion, rankRaces,
+    ROWS, equation, groupName, selection, makeRounds, crossesTen, Round, makeQuestions, makeMixedRounds, transferQuestion, rankRaces,
     isTrainingRound, finishTraining, podiumPlaces, rankingsByRow, practiceQuestions, practiceCards, makeReport, roundName, markdown, csv,
   };
 })();

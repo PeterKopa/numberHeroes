@@ -44,8 +44,8 @@ test("CSV has a checksum column and tolerates copy and download line endings", a
   round.abort(0);
   const report = makeReport("2026-03-05T12:15:00Z", config, [round], 0);
   const stamped = await seal(csv(report, { checksum: marker }));
-  assert.match(stamped.split("\r\n")[0], /^Datum,Spielmodus,Gewählte Reihen,Aufgaben pro Reihe,Eingestelltes Zeitlimit \(s\),Größere Aufgaben aktiviert,Runde,/);
-  assert.match(stamped.split("\r\n")[0], /,Prüfsumme$/);
+  assert.match(stamped.split("\r\n")[0], /^Datum,Spielmodus,Gewählte Reihen,Aufgaben pro Gruppe,Eingestelltes Zeitlimit \(s\),Größere Aufgaben aktiviert,Runde,/);
+  assert.match(stamped.split("\r\n")[0], /,Rechenarten,Gruppen,Negative Zahlen,Rechenart,Gruppen-ID,Prüfsumme$/);
   assert.doesNotMatch(stamped, /KI-Prüfanleitung/);
   assert.equal(await verify("\uFEFF" + stamped), "valid");
   assert.equal(await verify(stamped.replaceAll("\r\n", "\n")), "valid");
@@ -102,4 +102,17 @@ test("the terminal check reports unreadable reports and wrong usage as errors", 
   assert.equal(readable.stdout, "unchecked\n");
   assert.equal(readable.stderr, "");
   assert.equal(readable.status, 2);
+});
+
+test("NH1 accepts old CSV and detects edits to signed arithmetic reports", async () => {
+  const legacy = await seal("Datum,Rechnung,Prüfsumme\r\n2026-03-05,6 × 7," + marker + "\r\n");
+  assert.equal(await verify(legacy), "valid");
+  const config = { operations: ["divide"], negative: true, rows: [6], questionCount: 4 };
+  const round = new Round({ questions: makeQuestions(6, 4, () => 0, config), row: 6 });
+  round.abort(0);
+  const output = await seal(csv(makeReport("2026", config, [round], 0), { checksum: marker }, "en"));
+  assert.match(output, /,divide,6,yes,divide,6,NH1/);
+  assert.equal(await verify("\uFEFF" + output), "valid");
+  assert.equal(await verify(output.replace("÷", "×")), "invalid");
+  assert.equal(await verify(output.replace(",yes,divide,", ",no,divide,")), "invalid");
 });
